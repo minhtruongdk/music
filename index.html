@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Drive Music Player</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-hover: #1f242e;
+      --border: #262c38;
+      --text: #eef2f7;
+      --muted: #8b95a7;
+      --accent: #10b981;
+      --accent-dim: rgba(16, 185, 129, 0.14);
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .header h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status-bar {
+      display: none;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .status-bar.show { display: block; }
+    .status-bar.error {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .player-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .now-playing {
+      min-height: 44px;
+    }
+
+    .track-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: none;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: none;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .main-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      background: #202530;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      height: 40px;
+      min-width: 40px;
+      padding: 0 12px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .btn:hover { background: #2a303e; }
+    .btn:active { transform: translateY(1px); }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #062117;
+      border-color: var(--accent);
+      min-width: 52px;
+      font-weight: 700;
+    }
+
+    .btn.primary:hover { filter: brightness(1.08); }
+
+    .btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 130px;
+    }
+
+    .volume-wrap input[type="range"] {
+      width: 90px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: var(--muted); }
+
+    .playlist-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .playlist {
+      list-style: none;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    .playlist-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .playlist-item:last-child { border-bottom: none; }
+    .playlist-item:hover { background: var(--surface-hover); }
+
+    .playlist-item.playing {
+      background: var(--accent-dim);
+    }
+
+    .playlist-item.playing .item-name,
+    .playlist-item.playing .item-index {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .item-index {
+      width: 28px;
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 520px) {
+      .controls-row { justify-content: center; }
+      .volume-wrap { display: none; }
+      .playlist { max-height: 52vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1 id="appTitle">Drive Music Player</h1>
+      <span class="badge" id="trackCount">0 bài</span>
+    </div>
+
+    <div id="statusBar" class="status-bar"></div>
+
+    <div class="player-card">
+      <div class="now-playing">
+        <div class="track-title" id="trackTitle">Chưa chọn bài hát</div>
+        <div class="track-meta" id="trackMeta">Chọn một bài trong danh sách bên dưới để bắt đầu</div>
+      </div>
+
+      <div class="progress-wrap">
+        <input type="range" id="progressBar" min="0" max="100" value="0" step="0.1" aria-label="Tiến độ bài hát" />
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="totalTime">0:00</span>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="main-controls">
+          <button class="btn" id="btnShuffle" title="Phát ngẫu nhiên">Trộn</button>
+          <button class="btn" id="btnPrev" title="Bài trước">⏮</button>
+          <button class="btn primary" id="btnPlay" title="Phát / Tạm dừng">▶</button>
+          <button class="btn" id="btnNext" title="Bài tiếp theo">⏭</button>
+          <button class="btn active" id="btnRepeat" title="Chế độ lặp">Lặp: Tất cả</button>
+        </div>
+
+        <div class="volume-wrap">
+          <button class="btn" id="btnMute" title="Tắt tiếng" style="height:34px;min-width:34px;padding:0 8px;">🔊</button>
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="1" aria-label="Âm lượng" />
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" class="search-input" placeholder="Tìm tên bài hát..." autocomplete="off" />
+      <button class="btn" id="btnRefresh" title="Tải lại danh sách từ Google Drive">Làm mới</button>
+    </div>
+
+    <div class="playlist-card">
+      <ul id="playlist" class="playlist">
+        <li class="empty-state">Đang tải danh sách nhạc...</li>
+      </ul>
+    </div>
+  </div>
+
+  <audio id="audioPlayer" preload="metadata"></audio>
+
+  <script>
+    // =========================================================================
+    // CẤU HÌNH: THAY 2 GIÁ TRỊ DƯỚI ĐÂY BẰNG THÔNG TIN CỦA BẠN
+    // =========================================================================
+    const CONFIG = {
+      API_KEY: "AIzaSyACeDU3Ud1lN8DTWacLoIj4yCPENX71fEA",
+      FOLDER_ID: "1oLy2QoJTgeku7msdHuAlqd_7bPOsuzsc",
+      APP_TITLE: "Kho Nhạc Google Drive"
+    };
+    // =========================================================================
+
+    const AUDIO_EXT_REGEX = /\.(mp3|m4a|wav|ogg|flac|aac|opus|webm)$/i;
+
+    const els = {
+      appTitle: document.getElementById("appTitle"),
+      trackCount: document.getElementById("trackCount"),
+      statusBar: document.getElementById("statusBar"),
+      trackTitle: document.getElementById("trackTitle"),
+      trackMeta: document.getElementById("trackMeta"),
+      progressBar: document.getElementById("progressBar"),
+      currentTime: document.getElementById("currentTime"),
+      totalTime: document.getElementById("totalTime"),
+      btnShuffle: document.getElementById("btnShuffle"),
+      btnPrev: document.getElementById("btnPrev"),
+      btnPlay: document.getElementById("btnPlay"),
+      btnNext: document.getElementById("btnNext"),
+      btnRepeat: document.getElementById("btnRepeat"),
+      btnMute: document.getElementById("btnMute"),
+      volumeSlider: document.getElementById("volumeSlider"),
+      searchInput: document.getElementById("searchInput"),
+      btnRefresh: document.getElementById("btnRefresh"),
+      playlist: document.getElementById("playlist"),
+      audio: document.getElementById("audioPlayer")
+    };
+
+    const state = {
+      allTracks: [],
+      filteredTracks: [],
+      currentTrackId: null,
+      isShuffle: false,
+      repeatMode: "all", // "all" | "one" | "off"
+      isSeeking: false,
+      playRequestId: 0,
+      usedBlobFallback: false,
+      currentBlobUrl: null,
+      fetchController: null
+    };
+
+    els.appTitle.textContent = CONFIG.APP_TITLE;
+    document.title = CONFIG.APP_TITLE;
+
+    function showStatus(message, isError = false) {
+      if (!message) {
+        els.statusBar.className = "status-bar";
+        els.statusBar.textContent = "";
+        return;
+      }
+      els.statusBar.textContent = message;
+      els.statusBar.className = isError ? "status-bar show error" : "status-bar show";
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+      }[m]));
+    }
+
+    function cleanTrackName(filename) {
+      return filename.replace(AUDIO_EXT_REGEX, "");
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return "";
+      const mb = Number(bytes) / (1024 * 1024);
+      return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(Number(bytes) / 1024)} KB`;
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function getExtLabel(filename) {
+      const match = filename.match(AUDIO_EXT_REGEX);
+      return match ? match[1].toUpperCase() : "AUDIO";
+    }
+
+    function buildStreamUrl(fileId) {
+      return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(CONFIG.API_KEY)}`;
+    }
+
+    async function loadPlaylist() {
+      if (!CONFIG.API_KEY || CONFIG.API_KEY.includes("DAN_API_KEY") ||
+          !CONFIG.FOLDER_ID || CONFIG.FOLDER_ID.includes("DAN_FOLDER_ID")) {
+        showStatus("Bạn chưa điền API_KEY và FOLDER_ID trong phần CONFIG của file index.html.", true);
+        els.playlist.innerHTML = `<li class="empty-state">Chưa cấu hình Google Drive API.</li>`;
+        return;
+      }
+
+      showStatus("Đang tải danh sách nhạc từ Google Drive...");
+      els.btnRefresh.disabled = true;
+
+      try {
+        let files = [];
+        let pageToken = null;
+
+        do {
+          const url = new URL("https://www.googleapis.com/drive/v3/files");
+          url.searchParams.set("q", `'${CONFIG.FOLDER_ID}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
+          url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size)");
+          url.searchParams.set("orderBy", "name");
+          url.searchParams.set("pageSize", "1000");
+          url.searchParams.set("key", CONFIG.API_KEY);
+          if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+          const res = await fetch(url.toString());
+          const data = await res.json();
+
+          if (!res.ok) {
+            const errMsg = data?.error?.message || `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+
+          if (Array.isArray(data.files)) {
+            files = files.concat(data.files);
+          }
+          pageToken = data.nextPageToken || null;
+        } while (pageToken);
+
+        state.allTracks = files
+          .filter((f) => (f.mimeType && f.mimeType.startsWith("audio/")) || AUDIO_EXT_REGEX.test(f.name))
+          .map((f) => ({
+            id: f.id,
+            rawName: f.name,
+            title: cleanTrackName(f.name),
+            ext: getExtLabel(f.name),
+            sizeText: formatSize(f.size)
+          }));
+
+        applyFilter();
+        showStatus("");
+
+        if (state.allTracks.length === 0) {
+          showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và quyền chia sẻ công khai (Người xem) của thư mục.", true);
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus(`Lỗi tải danh sách: ${err.message}. Kiểm tra lại API Key, giới hạn domain trên Google Cloud hoặc quyền chia sẻ thư mục.`, true);
+        els.playlist.innerHTML = `<li class="empty-state">Không tải được danh sách bài hát.</li>`;
+      } finally {
+        els.btnRefresh.disabled = false;
+      }
+    }
+
+    function applyFilter() {
+      const keyword = els.searchInput.value.trim().toLowerCase();
+      state.filteredTracks = keyword
+        ? state.allTracks.filter((t) => t.title.toLowerCase().includes(keyword))
+        : [...state.allTracks];
+
+      els.trackCount.textContent = `${state.filteredTracks.length} bài`;
+      renderPlaylist();
+    }
+
+    function renderPlaylist() {
+      if (state.filteredTracks.length === 0) {
+        els.playlist.innerHTML = `<li class="empty-state">Không có bài hát nào phù hợp.</li>`;
+        return;
+      }
+
+      const html = state.filteredTracks.map((track, idx) => {
+        const isPlaying = track.id === state.currentTrackId;
+        const sub = [track.ext, track.sizeText].filter(Boolean).join(" • ");
+        return `
+          <li class="playlist-item ${isPlaying ? "playing" : ""}" data-id="${escapeHtml(track.id)}">
+            <span class="item-index">${isPlaying ? "▶" : idx + 1}</span>
+            <div class="item-info">
+              <div class="item-name">${escapeHtml(track.title)}</div>
+              <div class="item-sub">${escapeHtml(sub)}</div>
+            </div>
+          </li>
+        `;
+      }).join("");
+
+      els.playlist.innerHTML = html;
+    }
+
+    function revokeOldBlob() {
+      if (state.currentBlobUrl) {
+        URL.revokeObjectURL(state.currentBlobUrl);
+        state.currentBlobUrl = null;
+      }
+    }
+
+    function updateMediaSession(track) {
+      if (!("mediaSession" in navigator) || !track) return;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: CONFIG.APP_TITLE
+      });
+      navigator.mediaSession.setActionHandler("play", () => els.audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+      navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
+    }
+
+    async function playTrackById(trackId) {
+      const track = state.allTracks.find((t) => t.id === trackId);
+      if (!track) return;
+
+      if (state.fetchController) {
+        state.fetchController.abort();
+        state.fetchController = null;
+      }
+
+      state.playRequestId += 1;
+      const reqId = state.playRequestId;
+      state.currentTrackId = track.id;
+      state.usedBlobFallback = false;
+
+      els.trackTitle.textContent = track.title;
+      els.trackMeta.textContent = [track.ext, track.sizeText, "Đang tải..."].filter(Boolean).join(" • ");
+      els.progressBar.value = 0;
+      els.currentTime.textContent = "0:00";
+      els.totalTime.textContent = "0:00";
+      showStatus("");
+      renderPlaylist();
+      updateMediaSession(track);
+
+      const streamUrl = buildStreamUrl(track.id);
+      els.audio.src = streamUrl;
+      revokeOldBlob();
+
+      try {
+        await els.audio.play();
+        if (reqId === state.playRequestId) {
+          els.trackMeta.textContent = [track.ext, track.sizeText].filter(Boolean).join(" • ");
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.warn("Direct play error:", err);
+      }
+    }
+
+    async function fallbackBlobPlayback(track, reqId) {
+      if (state.usedBlobFallback || reqId !== state.playRequestId) return;
+      state.usedBlobFallback = true;
+      showStatus("Đang tải bộ đệm bài hát (chế độ tương thích)...");
+
+      const controller = new AbortController();
+      state.fetchController = controller;
+
+      try {
+        const res = await fetch(buildStreamUrl(track.id), { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} - Không thể tải file nhạc từ Google Drive.`);
+        }
+        const blob = await res.blob();
+        if (reqId !== state.playRequestId) return;
+
+        revokeOldBlob();
+        state.currentBlobUrl = URL.createObjectURL(blob);
+        els.audio.src = state.currentBlobUrl;
+        await els.audio.play();
+        showStatus("");
+        els.trackMeta.textContent = [track.ext, track.sizeText].filter(Boolean).join(" • ");
+      } catch (err) {
+        if (err.name === "AbortError" || reqId !== state.playRequestId) return;
+        showStatus(`Không phát được "${track.title}": ${err.message}`, true);
+        els.trackMeta.textContent = "Lỗi phát nhạc";
+      }
+    }
+
+    function getActiveList() {
+      return state.filteredTracks.length > 0 ? state.filteredTracks : state.allTracks;
+    }
+
+    function playNext(manual = false) {
+      const list = getActiveList();
+      if (list.length === 0) return;
+
+      if (!manual && state.repeatMode === "one") {
+        els.audio.currentTime = 0;
+        els.audio.play();
+        return;
+      }
+
+      const currentIdx = list.findIndex((t) => t.id === state.currentTrackId);
+
+      if (state.isShuffle && list.length > 1) {
+        let nextIdx;
+        do {
+          nextIdx = Math.floor(Math.random() * list.length);
+        } while (nextIdx === currentIdx);
+        playTrackById(list[nextIdx].id);
+        return;
+      }
+
+      const nextIdx = currentIdx + 1;
+      if (nextIdx < list.length) {
+        playTrackById(list[nextIdx].id);
+      } else if (state.repeatMode === "all" || manual) {
+        playTrackById(list[0].id);
+      }
+    }
+
+    function playPrev() {
+      const list = getActiveList();
+      if (list.length === 0) return;
+
+      if (els.audio.currentTime > 3) {
+        els.audio.currentTime = 0;
+        return;
+      }
+
+      const currentIdx = list.findIndex((t) => t.id === state.currentTrackId);
+      const prevIdx = currentIdx <= 0 ? list.length - 1 : currentIdx - 1;
+      playTrackById(list[prevIdx].id);
+    }
+
+    function togglePlay() {
+      if (!state.currentTrackId) {
+        const list = getActiveList();
+        if (list.length > 0) playTrackById(list[0].id);
+        return;
+      }
+      if (els.audio.paused) {
+        els.audio.play();
+      } else {
+        els.audio.pause();
+      }
+    }
+
+    // --- Event Listeners ---
+    els.playlist.addEventListener("click", (e) => {
+      const item = e.target.closest(".playlist-item");
+      if (!item) return;
+      playTrackById(item.dataset.id);
+    });
+
+    els.btnPlay.addEventListener("click", togglePlay);
+    els.btnNext.addEventListener("click", () => playNext(true));
+    els.btnPrev.addEventListener("click", playPrev);
+    els.btnRefresh.addEventListener("click", loadPlaylist);
+    els.searchInput.addEventListener("input", applyFilter);
+
+    els.btnShuffle.addEventListener("click", () => {
+      state.isShuffle = !state.isShuffle;
+      els.btnShuffle.classList.toggle("active", state.isShuffle);
+    });
+
+    els.btnRepeat.addEventListener("click", () => {
+      const modes = ["all", "one", "off"];
+      const labels = { all: "Lặp: Tất cả", one: "Lặp: 1 bài", off: "Lặp: Tắt" };
+      const next = modes[(modes.indexOf(state.repeatMode) + 1) % modes.length];
+      state.repeatMode = next;
+      els.btnRepeat.textContent = labels[next];
+      els.btnRepeat.classList.toggle("active", next !== "off");
+    });
+
+    els.volumeSlider.addEventListener("input", () => {
+      els.audio.volume = Number(els.volumeSlider.value);
+      els.audio.muted = els.audio.volume === 0;
+      els.btnMute.textContent = els.audio.muted ? "🔇" : "🔊";
+    });
+
+    els.btnMute.addEventListener("click", () => {
+      els.audio.muted = !els.audio.muted;
+      els.btnMute.textContent = els.audio.muted ? "🔇" : "🔊";
+    });
+
+    els.progressBar.addEventListener("pointerdown", () => { state.isSeeking = true; });
+    els.progressBar.addEventListener("input", () => {
+      if (Number.isFinite(els.audio.duration)) {
+        const targetTime = (Number(els.progressBar.value) / 100) * els.audio.duration;
+        els.currentTime.textContent = formatTime(targetTime);
+      }
+    });
+    els.progressBar.addEventListener("change", () => {
+      if (Number.isFinite(els.audio.duration)) {
+        els.audio.currentTime = (Number(els.progressBar.value) / 100) * els.audio.duration;
+      }
+      state.isSeeking = false;
+    });
+
+    els.audio.addEventListener("play", () => { els.btnPlay.textContent = "⏸"; });
+    els.audio.addEventListener("pause", () => { els.btnPlay.textContent = "▶"; });
+    els.audio.addEventListener("ended", () => playNext(false));
+
+    els.audio.addEventListener("loadedmetadata", () => {
+      els.totalTime.textContent = formatTime(els.audio.duration);
+    });
+
+    els.audio.addEventListener("timeupdate", () => {
+      if (state.isSeeking || !Number.isFinite(els.audio.duration) || els.audio.duration <= 0) return;
+      els.currentTime.textContent = formatTime(els.audio.currentTime);
+      els.progressBar.value = (els.audio.currentTime / els.audio.duration) * 100;
+    });
+
+    els.audio.addEventListener("error", () => {
+      const track = state.allTracks.find((t) => t.id === state.currentTrackId);
+      if (track && !state.usedBlobFallback) {
+        fallbackBlobPlayback(track, state.playRequestId);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement === els.searchInput) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === "ArrowRight") {
+        els.audio.currentTime = Math.min(els.audio.duration || 0, els.audio.currentTime + 5);
+      } else if (e.code === "ArrowLeft") {
+        els.audio.currentTime = Math.max(0, els.audio.currentTime - 5);
+      }
+    });
+
+    loadPlaylist();
+  </script>
+</body>
+</html>
