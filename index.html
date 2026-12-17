@@ -42,7 +42,7 @@
 
     .app {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1360px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -121,15 +121,46 @@
       background: rgba(16, 185, 129, 0.07);
     }
 
-    /* 2-Column Layout */
+    /* 2-Column Resizable Layout */
     .layout {
       display: grid;
-      grid-template-columns: 270px minmax(0, 1fr);
-      gap: 16px;
+      grid-template-columns: var(--sidebar-width, 280px) 16px minmax(0, 1fr);
+      gap: 0;
       align-items: start;
     }
 
-    /* Sidebar (Folders) */
+    .sidebar-resizer {
+      width: 16px;
+      align-self: stretch;
+      cursor: col-resize;
+      position: relative;
+      touch-action: none;
+    }
+
+    .sidebar-resizer::after {
+      content: "";
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: transparent;
+      transition: background 0.15s ease;
+    }
+
+    .sidebar-resizer:hover::after,
+    .sidebar-resizer.active::after {
+      background: var(--accent);
+    }
+
+    body.resizing {
+      cursor: col-resize;
+      user-select: none;
+    }
+
+    /* Sidebar (Tree Folders) */
     .sidebar {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -196,8 +227,8 @@
     .folder-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 9px 11px;
+      gap: 6px;
+      padding: 8px 10px 8px calc(8px + var(--depth, 0) * 16px);
       border-radius: 8px;
       cursor: pointer;
       color: var(--text);
@@ -215,6 +246,36 @@
       border-color: rgba(16, 185, 129, 0.32);
       color: var(--accent);
       font-weight: 600;
+    }
+
+    .tree-toggle {
+      width: 20px;
+      height: 20px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, background 0.12s, color 0.12s;
+    }
+
+    .tree-toggle:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .tree-toggle.expanded {
+      transform: rotate(90deg);
+    }
+
+    .tree-spacer {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
     }
 
     .folder-icon {
@@ -567,6 +628,10 @@
         gap: 12px;
       }
 
+      .sidebar-resizer {
+        display: none;
+      }
+
       .sidebar {
         position: static;
         max-height: none;
@@ -633,7 +698,7 @@
     <div id="statusBar" class="status-bar"></div>
 
     <div class="layout">
-      <!-- Cột trái: Danh sách thư mục / Ca sĩ -->
+      <!-- Cột trái: Cây thư mục / Ca sĩ / Album -->
       <aside class="sidebar collapsed" id="sidebar">
         <div class="sidebar-header" id="sidebarToggle">
           <div class="sidebar-title-wrap">
@@ -653,6 +718,9 @@
           <li class="empty-state" style="padding:18px 10px;">Đang quét thư mục...</li>
         </ul>
       </aside>
+
+      <!-- Thanh kéo thay đổi độ rộng cột trái -->
+      <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Kéo để thay đổi chiều rộng cột thư mục"></div>
 
       <!-- Cột phải: Trình phát + Tìm kiếm + Danh sách bài hát -->
       <main class="main-col">
@@ -715,7 +783,8 @@
 
     const AUDIO_EXT_REGEX = /\.(mp3|m4a|wav|ogg|flac|aac|opus|webm)$/i;
     const ALL_FOLDER_ID = "__ALL__";
-    const CACHE_KEY = `drive_music_cache_v2_${CONFIG.FOLDER_ID}`;
+    const CACHE_KEY = `drive_music_cache_v3_${CONFIG.FOLDER_ID}`;
+    const SIDEBAR_WIDTH_KEY = "drive_music_sidebar_width";
 
     const els = {
       appTitle: document.getElementById("appTitle"),
@@ -723,6 +792,7 @@
       statusBar: document.getElementById("statusBar"),
       sidebar: document.getElementById("sidebar"),
       sidebarToggle: document.getElementById("sidebarToggle"),
+      sidebarResizer: document.getElementById("sidebarResizer"),
       mobileCurrentFolder: document.getElementById("mobileCurrentFolder"),
       folderList: document.getElementById("folderList"),
       trackTitle: document.getElementById("trackTitle"),
@@ -747,7 +817,12 @@
 
     const state = {
       allTracks: [],
-      folders: [],
+      folderNodes: [],
+      folderMap: new Map(),
+      childrenByParent: new Map(),
+      directCountMap: new Map(),
+      totalCountMap: new Map(),
+      expandedFolders: new Set(),
       selectedFolderId: ALL_FOLDER_ID,
       filteredTracks: [],
       currentTrackId: null,
@@ -822,10 +897,11 @@
       els.playlist.innerHTML = rows;
     }
 
-    function saveCache(tracks) {
+    function saveCache(tracks, folderNodes) {
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify({
           tracks,
+          folderNodes,
           updatedAt: Date.now()
         }));
       } catch (e) {
@@ -838,8 +914,8 @@
         const raw = localStorage.getItem(CACHE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.tracks) && parsed.tracks.length > 0) {
-          return parsed.tracks;
+        if (parsed && Array.isArray(parsed.tracks) && parsed.tracks.length > 0 && Array.isArray(parsed.folderNodes)) {
+          return parsed;
         }
       } catch (e) {
         console.warn("Cache read skipped:", e);
@@ -847,39 +923,166 @@
       return null;
     }
 
-    function rebuildFoldersFromTracks(tracks) {
-      const map = new Map();
-      for (const t of tracks) {
-        const fid = t.folderId || CONFIG.FOLDER_ID;
-        const fname = t.folderName || "Thư mục gốc";
-        if (!map.has(fid)) {
-          map.set(fid, { id: fid, name: fname, count: 0 });
-        }
-        map.get(fid).count += 1;
+    function rebuildFoldersFromTracks(tracks, folderNodes = []) {
+      const nodeMap = new Map();
+      nodeMap.set(CONFIG.FOLDER_ID, {
+        id: CONFIG.FOLDER_ID,
+        name: "Thư mục gốc",
+        parentId: null
+      });
+
+      for (const node of folderNodes) {
+        if (!node || !node.id || node.id === CONFIG.FOLDER_ID) continue;
+        nodeMap.set(node.id, {
+          id: node.id,
+          name: node.name || "Thư mục",
+          parentId: node.parentId || CONFIG.FOLDER_ID
+        });
       }
 
-      state.folders = Array.from(map.values()).sort((a, b) =>
-        a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })
-      );
+      for (const t of tracks) {
+        const fid = t.folderId || CONFIG.FOLDER_ID;
+        if (!nodeMap.has(fid)) {
+          nodeMap.set(fid, {
+            id: fid,
+            name: t.folderName || "Thư mục",
+            parentId: CONFIG.FOLDER_ID
+          });
+        }
+      }
+
+      const directCountMap = new Map();
+      for (const t of tracks) {
+        const fid = t.folderId || CONFIG.FOLDER_ID;
+        directCountMap.set(fid, (directCountMap.get(fid) || 0) + 1);
+      }
+
+      const childrenByParent = new Map();
+      for (const node of nodeMap.values()) {
+        if (!node.parentId) continue;
+        if (!childrenByParent.has(node.parentId)) {
+          childrenByParent.set(node.parentId, []);
+        }
+        childrenByParent.get(node.parentId).push(node);
+      }
+
+      for (const children of childrenByParent.values()) {
+        children.sort((a, b) =>
+          a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })
+        );
+      }
+
+      const totalCountMap = new Map();
+      const visiting = new Set();
+
+      function computeTotal(folderId) {
+        if (totalCountMap.has(folderId)) return totalCountMap.get(folderId);
+        if (visiting.has(folderId)) return 0;
+        visiting.add(folderId);
+
+        let total = directCountMap.get(folderId) || 0;
+        const children = childrenByParent.get(folderId) || [];
+        for (const child of children) {
+          total += computeTotal(child.id);
+        }
+        visiting.delete(folderId);
+        totalCountMap.set(folderId, total);
+        return total;
+      }
+
+      for (const id of nodeMap.keys()) {
+        computeTotal(id);
+      }
+
+      for (const [parentId, children] of childrenByParent.entries()) {
+        childrenByParent.set(
+          parentId,
+          children.filter((child) => (totalCountMap.get(child.id) || 0) > 0)
+        );
+      }
+
+      state.folderNodes = Array.from(nodeMap.values());
+      state.folderMap = nodeMap;
+      state.childrenByParent = childrenByParent;
+      state.directCountMap = directCountMap;
+      state.totalCountMap = totalCountMap;
 
       if (state.selectedFolderId !== ALL_FOLDER_ID &&
-          !state.folders.some((f) => f.id === state.selectedFolderId)) {
+          state.selectedFolderId !== CONFIG.FOLDER_ID &&
+          !nodeMap.has(state.selectedFolderId)) {
         state.selectedFolderId = ALL_FOLDER_ID;
       }
     }
 
+    function getDescendantFolderIds(folderId) {
+      const result = new Set([folderId]);
+      const stack = [folderId];
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        const children = state.childrenByParent.get(cur) || [];
+        for (const child of children) {
+          if (!result.has(child.id)) {
+            result.add(child.id);
+            stack.push(child.id);
+          }
+        }
+      }
+      return result;
+    }
+
     function getSelectedFolderName() {
       if (state.selectedFolderId === ALL_FOLDER_ID) return "Tất cả bài hát";
-      const found = state.folders.find((f) => f.id === state.selectedFolderId);
-      return found ? found.name : "Tất cả bài hát";
+      if (state.selectedFolderId === CONFIG.FOLDER_ID) return "Thư mục gốc";
+
+      const parts = [];
+      let cur = state.folderMap.get(state.selectedFolderId);
+      let guard = 0;
+      while (cur && cur.id !== CONFIG.FOLDER_ID && guard < 20) {
+        parts.unshift(cur.name);
+        cur = state.folderMap.get(cur.parentId);
+        guard += 1;
+      }
+      return parts.length > 0 ? parts.join(" / ") : "Tất cả bài hát";
+    }
+
+    function renderFolderBranch(parentId, depth, folderSvg, chevronSvg) {
+      const children = state.childrenByParent.get(parentId) || [];
+      let html = "";
+
+      for (const folder of children) {
+        const subChildren = state.childrenByParent.get(folder.id) || [];
+        const hasChildren = subChildren.length > 0;
+        const isExpanded = state.expandedFolders.has(folder.id);
+        const count = state.totalCountMap.get(folder.id) || 0;
+
+        const toggleHtml = hasChildren
+          ? `<button type="button" class="tree-toggle ${isExpanded ? "expanded" : ""}" data-toggle-id="${escapeHtml(folder.id)}" aria-label="Mở hoặc thu gọn thư mục">${chevronSvg}</button>`
+          : `<span class="tree-spacer" aria-hidden="true"></span>`;
+
+        html += `
+          <li class="folder-item ${state.selectedFolderId === folder.id ? "active" : ""}" style="--depth:${depth}" data-folder-id="${escapeHtml(folder.id)}">
+            ${toggleHtml}
+            <span class="folder-icon">${folderSvg}</span>
+            <span class="folder-name">${escapeHtml(folder.name)}</span>
+            <span class="folder-count">${count}</span>
+          </li>
+        `;
+
+        if (hasChildren && isExpanded) {
+          html += renderFolderBranch(folder.id, depth + 1, folderSvg, chevronSvg);
+        }
+      }
+
+      return html;
     }
 
     function renderFolders() {
       const totalTracks = state.allTracks.length;
-      const folderCount = state.folders.length;
+      const subfolderCount = Array.from(state.totalCountMap.entries())
+        .filter(([id, count]) => id !== CONFIG.FOLDER_ID && count > 0).length;
 
-      els.totalBadge.textContent = folderCount > 0
-        ? `${folderCount} thư mục • ${totalTracks} bài`
+      els.totalBadge.textContent = subfolderCount > 0
+        ? `${subfolderCount} thư mục • ${totalTracks} bài`
         : `${totalTracks} bài`;
 
       const selectedName = getSelectedFolderName();
@@ -893,6 +1096,12 @@
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
         </svg>`;
 
+      const rootSvg = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>`;
+
       const allSvg = `
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="8" y1="6" x2="21" y2="6"></line>
@@ -903,23 +1112,31 @@
           <line x1="3" y1="18" x2="3.01" y2="18"></line>
         </svg>`;
 
+      const chevronSvg = `
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>`;
+
+      const rootDirectCount = state.directCountMap.get(CONFIG.FOLDER_ID) || 0;
+
       let html = `
-        <li class="folder-item ${state.selectedFolderId === ALL_FOLDER_ID ? "active" : ""}" data-folder-id="${ALL_FOLDER_ID}">
+        <li class="folder-item ${state.selectedFolderId === ALL_FOLDER_ID ? "active" : ""}" style="--depth:0" data-folder-id="${ALL_FOLDER_ID}">
+          <span class="tree-spacer" aria-hidden="true"></span>
           <span class="folder-icon">${allSvg}</span>
           <span class="folder-name">Tất cả bài hát</span>
           <span class="folder-count">${totalTracks}</span>
         </li>
+        <li class="folder-item ${state.selectedFolderId === CONFIG.FOLDER_ID ? "active" : ""}" style="--depth:0" data-folder-id="${escapeHtml(CONFIG.FOLDER_ID)}">
+          <span class="tree-spacer" aria-hidden="true"></span>
+          <span class="folder-icon">${rootSvg}</span>
+          <span class="folder-name">Thư mục gốc</span>
+          <span class="folder-count">${rootDirectCount}</span>
+        </li>
       `;
 
-      if (state.folders.length > 0) {
-        html += `<li class="folder-divider" aria-hidden="true"></li>`;
-        html += state.folders.map((folder) => `
-          <li class="folder-item ${state.selectedFolderId === folder.id ? "active" : ""}" data-folder-id="${escapeHtml(folder.id)}">
-            <span class="folder-icon">${folderSvg}</span>
-            <span class="folder-name">${escapeHtml(folder.name)}</span>
-            <span class="folder-count">${folder.count}</span>
-          </li>
-        `).join("");
+      const treeHtml = renderFolderBranch(CONFIG.FOLDER_ID, 0, folderSvg, chevronSvg);
+      if (treeHtml) {
+        html += `<li class="folder-divider" aria-hidden="true"></li>` + treeHtml;
       }
 
       els.folderList.innerHTML = html;
@@ -944,6 +1161,11 @@
       try {
         const folderQueue = [{ id: CONFIG.FOLDER_ID, path: "" }];
         const visitedFolders = new Set([CONFIG.FOLDER_ID]);
+        const folderMap = new Map([[CONFIG.FOLDER_ID, {
+          id: CONFIG.FOLDER_ID,
+          name: "Thư mục gốc",
+          parentId: null
+        }]]);
         const collectedTracks = [];
 
         while (folderQueue.length > 0) {
@@ -981,6 +1203,11 @@
                 if (item.mimeType === "application/vnd.google-apps.folder") {
                   if (!visitedFolders.has(item.id)) {
                     visitedFolders.add(item.id);
+                    folderMap.set(item.id, {
+                      id: item.id,
+                      name: item.name,
+                      parentId: currentFolder.id
+                    });
                     const nextPath = currentFolder.path
                       ? `${currentFolder.path} / ${item.name}`
                       : item.name;
@@ -1001,10 +1228,9 @@
               }
             }
 
-            // Hiển thị cuốn chiếu ngay khi có dữ liệu mới
             if (addedInBatch > 0 && !hadExistingTracks) {
               state.allTracks = [...collectedTracks];
-              rebuildFoldersFromTracks(state.allTracks);
+              rebuildFoldersFromTracks(state.allTracks, Array.from(folderMap.values()));
               renderFolders();
               applyFilter();
             }
@@ -1014,14 +1240,14 @@
         }
 
         state.allTracks = collectedTracks;
-        rebuildFoldersFromTracks(state.allTracks);
+        rebuildFoldersFromTracks(state.allTracks, Array.from(folderMap.values()));
         renderFolders();
         applyFilter();
 
         if (state.allTracks.length === 0) {
           showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và quyền chia sẻ công khai (Người xem) của thư mục.", "error");
         } else {
-          saveCache(state.allTracks);
+          saveCache(state.allTracks, state.folderNodes);
           showStatus("");
         }
       } catch (err) {
@@ -1037,9 +1263,16 @@
 
     function applyFilter() {
       const keyword = els.searchInput.value.trim().toLowerCase();
-      const baseList = state.selectedFolderId === ALL_FOLDER_ID
-        ? state.allTracks
-        : state.allTracks.filter((t) => t.folderId === state.selectedFolderId);
+      let baseList;
+
+      if (state.selectedFolderId === ALL_FOLDER_ID) {
+        baseList = state.allTracks;
+      } else if (state.selectedFolderId === CONFIG.FOLDER_ID) {
+        baseList = state.allTracks.filter((t) => (t.folderId || CONFIG.FOLDER_ID) === CONFIG.FOLDER_ID);
+      } else {
+        const allowedIds = getDescendantFolderIds(state.selectedFolderId);
+        baseList = state.allTracks.filter((t) => allowedIds.has(t.folderId));
+      }
 
       state.filteredTracks = keyword
         ? baseList.filter((t) =>
@@ -1059,7 +1292,9 @@
         return;
       }
 
-      const showFolderInRow = state.selectedFolderId === ALL_FOLDER_ID;
+      const hasSubfolders = (state.childrenByParent.get(state.selectedFolderId) || []).length > 0;
+      const showFolderInRow = state.selectedFolderId === ALL_FOLDER_ID ||
+        (state.selectedFolderId !== CONFIG.FOLDER_ID && hasSubfolders);
 
       const html = state.filteredTracks.map((track, idx) => {
         const isPlaying = track.id === state.currentTrackId;
@@ -1243,6 +1478,19 @@
     });
 
     els.folderList.addEventListener("click", (e) => {
+      const toggleBtn = e.target.closest(".tree-toggle");
+      if (toggleBtn) {
+        e.stopPropagation();
+        const id = toggleBtn.dataset.toggleId;
+        if (state.expandedFolders.has(id)) {
+          state.expandedFolders.delete(id);
+        } else {
+          state.expandedFolders.add(id);
+        }
+        renderFolders();
+        return;
+      }
+
       const item = e.target.closest(".folder-item");
       if (!item) return;
       state.selectedFolderId = item.dataset.folderId;
@@ -1337,11 +1585,65 @@
       }
     });
 
+    function initSidebarResizer() {
+      const MIN_W = 200;
+      const MAX_W = 620;
+      const DEFAULT_W = 280;
+
+      function applyWidth(w) {
+        const maxAllowed = Math.max(MIN_W, Math.min(MAX_W, window.innerWidth - 380));
+        const clamped = Math.round(Math.max(MIN_W, Math.min(maxAllowed, w)));
+        document.documentElement.style.setProperty("--sidebar-width", `${clamped}px`);
+        return clamped;
+      }
+
+      try {
+        const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+        if (Number.isFinite(saved) && saved >= MIN_W) {
+          applyWidth(saved);
+        }
+      } catch (e) {}
+
+      if (!els.sidebarResizer) return;
+
+      els.sidebarResizer.addEventListener("dblclick", () => {
+        const w = applyWidth(DEFAULT_W);
+        try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w)); } catch (e) {}
+      });
+
+      els.sidebarResizer.addEventListener("pointerdown", (e) => {
+        if (window.innerWidth <= 820) return;
+        e.preventDefault();
+        const startX = e.clientX;
+        const startWidth = els.sidebar.getBoundingClientRect().width;
+        let lastWidth = startWidth;
+
+        document.body.classList.add("resizing");
+        els.sidebarResizer.classList.add("active");
+
+        function onMove(ev) {
+          lastWidth = applyWidth(startWidth + (ev.clientX - startX));
+        }
+
+        function onUp() {
+          document.body.classList.remove("resizing");
+          els.sidebarResizer.classList.remove("active");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(lastWidth)); } catch (err) {}
+        }
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+    }
+
     function init() {
-      const cachedTracks = readCache();
-      if (cachedTracks) {
-        state.allTracks = cachedTracks;
-        rebuildFoldersFromTracks(state.allTracks);
+      initSidebarResizer();
+      const cached = readCache();
+      if (cached) {
+        state.allTracks = cached.tracks;
+        rebuildFoldersFromTracks(state.allTracks, cached.folderNodes);
         renderFolders();
         applyFilter();
       } else {
