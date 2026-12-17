@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>" />
   <title>Kho Nhạc Google Drive</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #0f1115;
@@ -55,6 +56,7 @@
       justify-content: space-between;
       gap: 12px;
       padding: 4px 2px;
+      flex-wrap: wrap;
     }
 
     .brand {
@@ -86,15 +88,29 @@
       text-overflow: ellipsis;
     }
 
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .badge {
       font-size: 0.78rem;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    .auth-btn {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      border-radius: 8px;
     }
 
     /* Status bar */
@@ -584,6 +600,16 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .cached-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
     .empty-state {
       padding: 28px 16px;
       text-align: center;
@@ -692,7 +718,10 @@
         </span>
         <h1 id="appTitle">Kho Nhạc Google Drive</h1>
       </div>
-      <span class="badge" id="totalBadge">0 bài</span>
+      <div class="header-right">
+        <span class="badge" id="totalBadge">0 bài</span>
+        <button class="btn primary auth-btn" id="btnAuth" type="button">Đăng nhập Google</button>
+      </div>
     </div>
 
     <div id="statusBar" class="status-bar"></div>
@@ -715,7 +744,7 @@
           </span>
         </div>
         <ul class="folder-list" id="folderList">
-          <li class="empty-state" style="padding:18px 10px;">Đang quét thư mục...</li>
+          <li class="empty-state" style="padding:18px 10px;">Đăng nhập Google để tải thư mục...</li>
         </ul>
       </aside>
 
@@ -727,7 +756,7 @@
         <div class="player-card">
           <div class="now-playing">
             <div class="track-title" id="trackTitle">Chưa chọn bài hát</div>
-            <div class="track-meta" id="trackMeta">Chọn một bài trong danh sách bên dưới để bắt đầu</div>
+            <div class="track-meta" id="trackMeta">Đăng nhập Google và chọn một bài để bắt đầu</div>
           </div>
 
           <div class="progress-wrap">
@@ -765,30 +794,38 @@
             <span class="playlist-header-count" id="playlistCount">0 bài</span>
           </div>
           <ul id="playlist" class="playlist">
-            <li class="empty-state">Đang tải danh sách nhạc...</li>
+            <li class="empty-state">Bấm "Đăng nhập Google" ở góc trên bên phải để tải kho nhạc.</li>
           </ul>
         </div>
       </main>
     </div>
   </div>
 
-  <audio id="audioPlayer" preload="metadata"></audio>
+  <audio id="audioPlayer" preload="auto"></audio>
 
   <script>
+    // =========================================================================
+    // CẤU HÌNH: DÁN OAUTH CLIENT ID CỦA BẠN VÀO DÒNG CLIENT_ID BÊN DƯỚI
+    // =========================================================================
     const CONFIG = {
-      API_KEY: "AIzaSyACeDU3Ud1lN8DTWacLoIj4yCPENX71fEA",
+      CLIENT_ID: "DAN_CLIENT_ID_CUA_BAN_VAO_DAY",
       FOLDER_ID: "1oLy2QoJTgeku7msdHuAlqd_7bPOsuzsc",
       APP_TITLE: "Kho Nhạc Google Drive"
     };
+    // =========================================================================
 
+    const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
     const AUDIO_EXT_REGEX = /\.(mp3|m4a|wav|ogg|flac|aac|opus|webm)$/i;
     const ALL_FOLDER_ID = "__ALL__";
-    const CACHE_KEY = `drive_music_cache_v3_${CONFIG.FOLDER_ID}`;
+    const CACHE_KEY = `drive_music_cache_v4_${CONFIG.FOLDER_ID}`;
+    const TOKEN_STORAGE_KEY = "drive_music_oauth_token_v1";
     const SIDEBAR_WIDTH_KEY = "drive_music_sidebar_width";
+    const TRACK_CACHE_LIMIT = 6; // Số bài lưu trong bộ đệm RAM
 
     const els = {
       appTitle: document.getElementById("appTitle"),
       totalBadge: document.getElementById("totalBadge"),
+      btnAuth: document.getElementById("btnAuth"),
       statusBar: document.getElementById("statusBar"),
       sidebar: document.getElementById("sidebar"),
       sidebarToggle: document.getElementById("sidebarToggle"),
@@ -830,9 +867,14 @@
       repeatMode: "all", // "all" | "one" | "off"
       isSeeking: false,
       playRequestId: 0,
-      usedBlobFallback: false,
-      currentBlobUrl: null,
-      fetchController: null
+      fetchController: null,
+      trackBlobCache: new Map(), // trackId -> { url }
+      accessToken: null,
+      tokenExpiresAt: 0,
+      tokenClient: null,
+      pendingTokenPromise: null,
+      pendingTokenResolve: null,
+      pendingTokenReject: null
     };
 
     els.appTitle.textContent = CONFIG.APP_TITLE;
@@ -880,10 +922,238 @@
       return match ? match[1].toUpperCase() : "AUDIO";
     }
 
-    function buildStreamUrl(fileId) {
-      return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(CONFIG.API_KEY)}`;
+    function delay(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
+    // =========================================================================
+    // GOOGLE OAUTH2 (GOOGLE IDENTITY SERVICES)
+    // =========================================================================
+    function isTokenValid(bufferMs = 60000) {
+      return Boolean(state.accessToken && Date.now() < state.tokenExpiresAt - bufferMs);
+    }
+
+    function saveToken(accessToken, expiresInSec) {
+      state.accessToken = accessToken;
+      state.tokenExpiresAt = Date.now() + Math.max(60, Number(expiresInSec) || 3500) * 1000;
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+          accessToken: state.accessToken,
+          expiresAt: state.tokenExpiresAt
+        }));
+      } catch (e) {}
+      updateAuthUI();
+    }
+
+    function clearToken() {
+      state.accessToken = null;
+      state.tokenExpiresAt = 0;
+      try {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch (e) {}
+      updateAuthUI();
+    }
+
+    function restoreSavedToken() {
+      try {
+        const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.accessToken && Number(parsed.expiresAt) > Date.now() + 30000) {
+          state.accessToken = parsed.accessToken;
+          state.tokenExpiresAt = Number(parsed.expiresAt);
+          return true;
+        }
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch (e) {}
+      return false;
+    }
+
+    function updateAuthUI() {
+      if (isTokenValid(0)) {
+        els.btnAuth.textContent = "Đăng xuất";
+        els.btnAuth.classList.remove("primary");
+        els.btnAuth.classList.add("active");
+      } else {
+        els.btnAuth.textContent = "Đăng nhập Google";
+        els.btnAuth.classList.remove("active");
+        els.btnAuth.classList.add("primary");
+      }
+    }
+
+    async function ensureTokenClient() {
+      if (!CONFIG.CLIENT_ID || CONFIG.CLIENT_ID.includes("DAN_CLIENT_ID")) {
+        throw new Error("Bạn chưa điền CLIENT_ID trong phần CONFIG của file index.html.");
+      }
+
+      if (state.tokenClient) return state.tokenClient;
+
+      for (let i = 0; i < 40; i++) {
+        if (window.google?.accounts?.oauth2?.initTokenClient) break;
+        await delay(100);
+      }
+
+      if (!window.google?.accounts?.oauth2?.initTokenClient) {
+        throw new Error("Không tải được thư viện đăng nhập Google. Hãy kiểm tra kết nối mạng hoặc trình chặn quảng cáo.");
+      }
+
+      state.tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: CONFIG.CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        callback: (resp) => {
+          const resolve = state.pendingTokenResolve;
+          const reject = state.pendingTokenReject;
+          state.pendingTokenPromise = null;
+          state.pendingTokenResolve = null;
+          state.pendingTokenReject = null;
+
+          if (resp && resp.access_token) {
+            saveToken(resp.access_token, resp.expires_in);
+            if (resolve) resolve(resp.access_token);
+          } else {
+            const msg = resp?.error_description || resp?.error || "Đăng nhập Google thất bại.";
+            if (reject) reject(new Error(msg));
+          }
+        },
+        error_callback: (err) => {
+          const reject = state.pendingTokenReject;
+          state.pendingTokenPromise = null;
+          state.pendingTokenResolve = null;
+          state.pendingTokenReject = null;
+          const errType = err?.type || "auth_error";
+          const msg = errType === "popup_closed"
+            ? "Bạn đã đóng cửa sổ đăng nhập Google."
+            : errType === "popup_failed_to_open"
+              ? "Trình duyệt đang chặn cửa sổ đăng nhập. Hãy bấm trực tiếp nút Đăng nhập Google."
+              : `Lỗi đăng nhập Google (${errType}).`;
+          if (reject) reject(new Error(msg));
+        }
+      });
+
+      return state.tokenClient;
+    }
+
+    async function requestOAuthToken(promptMode = "") {
+      if (state.pendingTokenPromise) return state.pendingTokenPromise;
+
+      const client = await ensureTokenClient();
+
+      state.pendingTokenPromise = new Promise((resolve, reject) => {
+        state.pendingTokenResolve = resolve;
+        state.pendingTokenReject = reject;
+        try {
+          client.requestAccessToken({ prompt: promptMode });
+        } catch (err) {
+          state.pendingTokenPromise = null;
+          state.pendingTokenResolve = null;
+          state.pendingTokenReject = null;
+          reject(err);
+        }
+      });
+
+      return state.pendingTokenPromise;
+    }
+
+    async function getValidAccessToken({ allowInteractive = false, forceRefresh = false } = {}) {
+      if (!forceRefresh && isTokenValid()) {
+        return state.accessToken;
+      }
+
+      // Thử gia hạn ngầm trước nếu đã từng đăng nhập hoặc không yêu cầu hiện hộp chọn tài khoản
+      try {
+        const silentToken = await requestOAuthToken("");
+        if (silentToken) return silentToken;
+      } catch (silentErr) {
+        if (!allowInteractive) {
+          clearToken();
+          throw new Error("Phiên đăng nhập Google đã hết hạn. Hãy bấm nút 'Đăng nhập Google' ở góc trên bên phải để nghe tiếp.");
+        }
+      }
+
+      if (allowInteractive) {
+        return await requestOAuthToken("select_account");
+      }
+
+      clearToken();
+      throw new Error("Cần đăng nhập Google để truy cập kho nhạc.");
+    }
+
+    async function parseDriveError(res) {
+      try {
+        const text = await res.text();
+        const json = JSON.parse(text);
+        const reason = json?.error?.errors?.[0]?.reason;
+        const msg = json?.error?.message || `HTTP ${res.status}`;
+        return reason ? `${msg} (${reason})` : msg;
+      } catch (e) {
+        return `HTTP ${res.status}`;
+      }
+    }
+
+    async function authorizedDriveFetch(url, options = {}) {
+      const { signal, allowInteractive = false } = options;
+      let token = await getValidAccessToken({ allowInteractive });
+
+      let res = await fetch(url, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.status === 401) {
+        clearToken();
+        token = await getValidAccessToken({ allowInteractive, forceRefresh: true });
+        res = await fetch(url, {
+          signal,
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+
+      return res;
+    }
+
+    // =========================================================================
+    // BỘ ĐỆM BÀI HÁT TRONG RAM (LRU BLOB CACHE)
+    // =========================================================================
+    function getCachedTrackUrl(trackId) {
+      if (!state.trackBlobCache.has(trackId)) return null;
+      const entry = state.trackBlobCache.get(trackId);
+      // Đưa bài vừa dùng lên cuối Map (mới nhất)
+      state.trackBlobCache.delete(trackId);
+      state.trackBlobCache.set(trackId, entry);
+      return entry.url;
+    }
+
+    function putCachedTrackUrl(trackId, blobUrl) {
+      if (state.trackBlobCache.has(trackId)) {
+        const old = state.trackBlobCache.get(trackId);
+        if (old.url !== blobUrl) URL.revokeObjectURL(old.url);
+        state.trackBlobCache.delete(trackId);
+      }
+      state.trackBlobCache.set(trackId, { url: blobUrl });
+
+      while (state.trackBlobCache.size > TRACK_CACHE_LIMIT) {
+        let evicted = false;
+        for (const [id, entry] of state.trackBlobCache.entries()) {
+          if (id === state.currentTrackId) continue;
+          URL.revokeObjectURL(entry.url);
+          state.trackBlobCache.delete(id);
+          evicted = true;
+          break;
+        }
+        if (!evicted) break;
+      }
+    }
+
+    function clearTrackBlobCache() {
+      for (const entry of state.trackBlobCache.values()) {
+        URL.revokeObjectURL(entry.url);
+      }
+      state.trackBlobCache.clear();
+    }
+
+    // =========================================================================
+    // CACHE DANH SÁCH & CÂY THƯ MỤC
+    // =========================================================================
     function renderSkeletons() {
       const rows = Array.from({ length: 6 }, (_, i) => `
         <li class="skeleton-item">
@@ -1142,11 +1412,11 @@
       els.folderList.innerHTML = html;
     }
 
-    async function loadPlaylist() {
-      if (!CONFIG.API_KEY || CONFIG.API_KEY.includes("DAN_API_KEY") ||
+    async function loadPlaylist({ allowInteractive = false } = {}) {
+      if (!CONFIG.CLIENT_ID || CONFIG.CLIENT_ID.includes("DAN_CLIENT_ID") ||
           !CONFIG.FOLDER_ID || CONFIG.FOLDER_ID.includes("DAN_FOLDER_ID")) {
-        showStatus("Bạn chưa điền API_KEY và FOLDER_ID trong phần CONFIG của file index.html.", "error");
-        els.playlist.innerHTML = `<li class="empty-state">Chưa cấu hình Google Drive API.</li>`;
+        showStatus("Bạn chưa điền CLIENT_ID và FOLDER_ID trong phần CONFIG của file index.html.", "error");
+        els.playlist.innerHTML = `<li class="empty-state">Chưa cấu hình Google OAuth2 Client ID.</li>`;
         return;
       }
 
@@ -1159,6 +1429,8 @@
       els.btnRefresh.disabled = true;
 
       try {
+        await getValidAccessToken({ allowInteractive });
+
         const folderQueue = [{ id: CONFIG.FOLDER_ID, path: "" }];
         const visitedFolders = new Set([CONFIG.FOLDER_ID]);
         const folderMap = new Map([[CONFIG.FOLDER_ID, {
@@ -1185,16 +1457,15 @@
             url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size)");
             url.searchParams.set("orderBy", "name");
             url.searchParams.set("pageSize", "1000");
-            url.searchParams.set("key", CONFIG.API_KEY);
+            url.searchParams.set("supportsAllDrives", "true");
+            url.searchParams.set("includeItemsFromAllDrives", "true");
             if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-            const res = await fetch(url.toString());
-            const data = await res.json();
-
+            const res = await authorizedDriveFetch(url.toString(), { allowInteractive });
             if (!res.ok) {
-              const errMsg = data?.error?.message || `HTTP ${res.status}`;
-              throw new Error(errMsg);
+              throw new Error(await parseDriveError(res));
             }
+            const data = await res.json();
 
             let addedInBatch = 0;
 
@@ -1219,6 +1490,7 @@
                     rawName: item.name,
                     title: cleanTrackName(item.name),
                     ext: getExtLabel(item.name),
+                    sizeBytes: Number(item.size) || 0,
                     sizeText: formatSize(item.size),
                     folderId: currentFolder.id,
                     folderName: currentFolder.path || "Thư mục gốc"
@@ -1245,16 +1517,16 @@
         applyFilter();
 
         if (state.allTracks.length === 0) {
-          showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và quyền chia sẻ công khai (Người xem) của thư mục.", "error");
+          showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và đảm bảo tài khoản Google vừa đăng nhập có quyền Xem thư mục này.", "error");
         } else {
           saveCache(state.allTracks, state.folderNodes);
           showStatus("");
         }
       } catch (err) {
         console.error(err);
-        showStatus(`Lỗi tải danh sách: ${err.message}. Kiểm tra lại API Key, giới hạn domain trên Google Cloud hoặc quyền chia sẻ thư mục.`, "error");
+        showStatus(`Lỗi tải danh sách: ${err.message}`, "error");
         if (state.allTracks.length === 0) {
-          els.playlist.innerHTML = `<li class="empty-state">Không tải được danh sách bài hát.</li>`;
+          els.playlist.innerHTML = `<li class="empty-state">Bấm "Đăng nhập Google" rồi thử tải lại danh sách.</li>`;
         }
       } finally {
         els.btnRefresh.disabled = false;
@@ -1298,6 +1570,7 @@
 
       const html = state.filteredTracks.map((track, idx) => {
         const isPlaying = track.id === state.currentTrackId;
+        const isCached = state.trackBlobCache.has(track.id);
         const subParts = showFolderInRow
           ? [track.folderName, track.ext, track.sizeText]
           : [track.ext, track.sizeText];
@@ -1308,7 +1581,7 @@
           <li class="playlist-item ${isPlaying ? "playing" : ""}" data-id="${escapeHtml(track.id)}">
             <span class="item-index">${isPlaying ? "▶" : idx + 1}</span>
             <div class="item-info">
-              <div class="item-name">${escapeHtml(track.title)}</div>
+              <div class="item-name">${isCached ? `<span class="cached-dot" title="Đã lưu sẵn trong bộ đệm"></span>` : ""}${escapeHtml(track.title)}</div>
               <div class="item-sub">${escapeHtml(sub)}</div>
             </div>
             <span class="item-right">${escapeHtml(rightMeta)}</span>
@@ -1317,13 +1590,6 @@
       }).join("");
 
       els.playlist.innerHTML = html;
-    }
-
-    function revokeOldBlob() {
-      if (state.currentBlobUrl) {
-        URL.revokeObjectURL(state.currentBlobUrl);
-        state.currentBlobUrl = null;
-      }
     }
 
     function updateMediaSession(track) {
@@ -1343,6 +1609,64 @@
       return [track.folderName, track.ext, track.sizeText, extra].filter(Boolean).join(" • ");
     }
 
+    // =========================================================================
+    // PHÁT NHẠC: TẢI TRỌN BÀI TRONG 1 REQUEST + LƯU BỘ ĐỆM RAM
+    // =========================================================================
+    async function downloadTrackInOneRequest(track, signal, onProgress) {
+      const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(track.id)}?alt=media&supportsAllDrives=true`;
+      let lastError = null;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await authorizedDriveFetch(url, { signal, allowInteractive: false });
+
+          if (!res.ok) {
+            const errMsg = await parseDriveError(res);
+            // Thử lại 1 lần nếu lỗi máy chủ tạm thời (5xx)
+            if (res.status >= 500 && attempt === 0) {
+              await delay(1200);
+              continue;
+            }
+            throw new Error(errMsg);
+          }
+
+          const contentType = res.headers.get("content-type") || "audio/mpeg";
+          const totalBytes = Number(res.headers.get("content-length")) || track.sizeBytes || 0;
+
+          if (res.body && res.body.getReader) {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let received = 0;
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              received += value.byteLength;
+              if (onProgress && totalBytes > 0) {
+                const pct = Math.min(99, Math.round((received / totalBytes) * 100));
+                onProgress(pct);
+              }
+            }
+
+            return new Blob(chunks, { type: contentType });
+          }
+
+          return await res.blob();
+        } catch (err) {
+          if (err.name === "AbortError") throw err;
+          lastError = err;
+          if (attempt === 0 && (err.name === "TypeError" || /network|failed to fetch/i.test(err.message))) {
+            await delay(1200);
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      throw lastError || new Error("Không tải được dữ liệu bài hát.");
+    }
+
     async function playTrackById(trackId) {
       const track = state.allTracks.find((t) => t.id === trackId);
       if (!track) return;
@@ -1355,58 +1679,78 @@
       state.playRequestId += 1;
       const reqId = state.playRequestId;
       state.currentTrackId = track.id;
-      state.usedBlobFallback = false;
 
+      els.audio.pause();
       els.trackTitle.textContent = track.title;
-      els.trackMeta.textContent = formatTrackMeta(track, "Đang tải...");
       els.progressBar.value = 0;
       els.currentTime.textContent = "0:00";
       els.totalTime.textContent = "0:00";
       showStatus("");
-      renderPlaylist();
       updateMediaSession(track);
 
-      const streamUrl = buildStreamUrl(track.id);
-      els.audio.src = streamUrl;
-      revokeOldBlob();
-
-      try {
-        await els.audio.play();
-        if (reqId === state.playRequestId) {
-          els.trackMeta.textContent = formatTrackMeta(track);
+      // 1. Kiểm tra bộ đệm RAM trước (0 request)
+      const cachedUrl = getCachedTrackUrl(track.id);
+      if (cachedUrl) {
+        els.trackMeta.textContent = formatTrackMeta(track, "Bộ đệm");
+        renderPlaylist();
+        els.audio.src = cachedUrl;
+        try {
+          await els.audio.play();
+          if (reqId === state.playRequestId) {
+            els.trackMeta.textContent = formatTrackMeta(track);
+          }
+        } catch (err) {
+          if (err.name === "NotAllowedError") {
+            showStatus("Bài hát đã sẵn sàng trong bộ đệm — bấm nút ▶ để phát.", "loading");
+          } else if (err.name !== "AbortError") {
+            showStatus(`Không phát được "${track.title}": ${err.message}`, "error");
+          }
         }
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.warn("Direct play error:", err);
+        return;
       }
-    }
 
-    async function fallbackBlobPlayback(track, reqId) {
-      if (state.usedBlobFallback || reqId !== state.playRequestId) return;
-      state.usedBlobFallback = true;
-      showStatus("Đang tải bộ đệm bài hát (chế độ tương thích)...", "loading");
+      // 2. Chưa có trong đệm -> Tải trọn bài trong đúng 1 request
+      els.trackMeta.textContent = formatTrackMeta(track, "Đang tải...");
+      renderPlaylist();
 
       const controller = new AbortController();
       state.fetchController = controller;
 
       try {
-        const res = await fetch(buildStreamUrl(track.id), { signal: controller.signal });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} - Không thể tải file nhạc từ Google Drive.`);
-        }
-        const blob = await res.blob();
+        const blob = await downloadTrackInOneRequest(track, controller.signal, (pct) => {
+          if (reqId === state.playRequestId) {
+            els.trackMeta.textContent = formatTrackMeta(track, `Đang tải ${pct}%...`);
+          }
+        });
+
         if (reqId !== state.playRequestId) return;
 
-        revokeOldBlob();
-        state.currentBlobUrl = URL.createObjectURL(blob);
-        els.audio.src = state.currentBlobUrl;
-        await els.audio.play();
-        showStatus("");
+        const blobUrl = URL.createObjectURL(blob);
+        putCachedTrackUrl(track.id, blobUrl);
+        renderPlaylist();
+
+        els.audio.src = blobUrl;
         els.trackMeta.textContent = formatTrackMeta(track);
+
+        try {
+          await els.audio.play();
+          showStatus("");
+        } catch (playErr) {
+          if (playErr.name === "NotAllowedError") {
+            showStatus("Đã tải xong bài hát — bấm nút ▶ để bắt đầu phát.", "loading");
+          } else if (playErr.name !== "AbortError") {
+            throw playErr;
+          }
+        }
       } catch (err) {
         if (err.name === "AbortError" || reqId !== state.playRequestId) return;
+        console.error("Track load error:", err);
         showStatus(`Không phát được "${track.title}": ${err.message}`, "error");
-        els.trackMeta.textContent = "Lỗi phát nhạc";
+        els.trackMeta.textContent = "Lỗi tải bài hát";
+      } finally {
+        if (state.fetchController === controller) {
+          state.fetchController = null;
+        }
       }
     }
 
@@ -1463,14 +1807,48 @@
         if (list.length > 0) playTrackById(list[0].id);
         return;
       }
+      if (!els.audio.src) {
+        playTrackById(state.currentTrackId);
+        return;
+      }
       if (els.audio.paused) {
-        els.audio.play();
+        els.audio.play().catch((err) => {
+          if (err.name !== "AbortError") showStatus(`Lỗi phát nhạc: ${err.message}`, "error");
+        });
       } else {
         els.audio.pause();
       }
     }
 
     // --- Event Listeners ---
+    els.btnAuth.addEventListener("click", async () => {
+      if (isTokenValid(0)) {
+        if (state.fetchController) {
+          state.fetchController.abort();
+          state.fetchController = null;
+        }
+        els.audio.pause();
+        els.audio.removeAttribute("src");
+        clearTrackBlobCache();
+        clearToken();
+        renderPlaylist();
+        showStatus("Đã đăng xuất khỏi tài khoản Google.");
+        return;
+      }
+
+      try {
+        showStatus("Đang mở cửa sổ đăng nhập Google...", "loading");
+        await requestOAuthToken("select_account");
+        showStatus("");
+        if (state.allTracks.length === 0) {
+          loadPlaylist({ allowInteractive: false });
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus(err.message, "error");
+      }
+    });
+
     els.sidebarToggle.addEventListener("click", () => {
       if (window.innerWidth <= 820) {
         els.sidebar.classList.toggle("collapsed");
@@ -1510,7 +1888,7 @@
     els.btnPlay.addEventListener("click", togglePlay);
     els.btnNext.addEventListener("click", () => playNext(true));
     els.btnPrev.addEventListener("click", playPrev);
-    els.btnRefresh.addEventListener("click", loadPlaylist);
+    els.btnRefresh.addEventListener("click", () => loadPlaylist({ allowInteractive: true }));
     els.searchInput.addEventListener("input", applyFilter);
 
     els.btnShuffle.addEventListener("click", () => {
@@ -1567,9 +1945,11 @@
     });
 
     els.audio.addEventListener("error", () => {
+      if (!els.audio.src) return;
       const track = state.allTracks.find((t) => t.id === state.currentTrackId);
-      if (track && !state.usedBlobFallback) {
-        fallbackBlobPlayback(track, state.playRequestId);
+      if (track) {
+        showStatus(`Trình duyệt không giải mã được file "${track.title}".`, "error");
+        els.trackMeta.textContent = "Định dạng không hỗ trợ";
       }
     });
 
@@ -1640,14 +2020,21 @@
 
     function init() {
       initSidebarResizer();
+      const hasToken = restoreSavedToken();
+      updateAuthUI();
+
       const cached = readCache();
       if (cached) {
         state.allTracks = cached.tracks;
         rebuildFoldersFromTracks(state.allTracks, cached.folderNodes);
         renderFolders();
         applyFilter();
+      }
+
+      if (hasToken) {
+        if (!cached) loadPlaylist({ allowInteractive: false });
       } else {
-        loadPlaylist();
+        showStatus("Bấm nút 'Đăng nhập Google' ở góc trên bên phải để kết nối kho nhạc gia đình.");
       }
     }
 
