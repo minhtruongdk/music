@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#0f1115" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>" />
   <title>Drive Music Player</title>
   <style>
     :root {
@@ -373,15 +374,11 @@
   <audio id="audioPlayer" preload="metadata"></audio>
 
   <script>
-    // =========================================================================
-    // CẤU HÌNH: THAY 2 GIÁ TRỊ DƯỚI ĐÂY BẰNG THÔNG TIN CỦA BẠN
-    // =========================================================================
     const CONFIG = {
       API_KEY: "AIzaSyACeDU3Ud1lN8DTWacLoIj4yCPENX71fEA",
       FOLDER_ID: "1oLy2QoJTgeku7msdHuAlqd_7bPOsuzsc",
       APP_TITLE: "Kho Nhạc Google Drive"
     };
-    // =========================================================================
 
     const AUDIO_EXT_REGEX = /\.(mp3|m4a|wav|ogg|flac|aac|opus|webm)$/i;
 
@@ -434,8 +431,12 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, (m) => ({
-        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "\x26amp;",
+        "<": "\x26lt;",
+        ">": "\x26gt;",
+        '"': "\x26quot;",
+        "'": "\x26#39;"
       }[m]));
     }
 
@@ -466,82 +467,82 @@
     }
 
     async function loadPlaylist() {
-   if (!CONFIG.API_KEY || CONFIG.API_KEY.includes("DAN_API_KEY") ||
-       !CONFIG.FOLDER_ID || CONFIG.FOLDER_ID.includes("DAN_FOLDER_ID")) {
-     showStatus("Bạn chưa điền API_KEY và FOLDER_ID trong phần CONFIG của file index.html.", true);
-     els.playlist.innerHTML = `<li class="empty-state">Chưa cấu hình Google Drive API.</li>`;
-     return;
-   }
+      if (!CONFIG.API_KEY || CONFIG.API_KEY.includes("DAN_API_KEY") ||
+          !CONFIG.FOLDER_ID || CONFIG.FOLDER_ID.includes("DAN_FOLDER_ID")) {
+        showStatus("Bạn chưa điền API_KEY và FOLDER_ID trong phần CONFIG của file index.html.", true);
+        els.playlist.innerHTML = `<li class="empty-state">Chưa cấu hình Google Drive API.</li>`;
+        return;
+      }
 
-   showStatus("Đang quét thư mục và các thư mục con trên Google Drive...");
-   els.btnRefresh.disabled = true;
+      showStatus("Đang quét thư mục và các thư mục con trên Google Drive...");
+      els.btnRefresh.disabled = true;
 
-   try {
-     const folderQueue = [CONFIG.FOLDER_ID];
-     const visitedFolders = new Set([CONFIG.FOLDER_ID]);
-     let files = [];
+      try {
+        const folderQueue = [CONFIG.FOLDER_ID];
+        const visitedFolders = new Set([CONFIG.FOLDER_ID]);
+        let files = [];
 
-     while (folderQueue.length > 0) {
-       const currentFolderId = folderQueue.shift();
-       let pageToken = null;
+        while (folderQueue.length > 0) {
+          const currentFolderId = folderQueue.shift();
+          let pageToken = null;
 
-       do {
-         const url = new URL("https://www.googleapis.com/drive/v3/files");
-         url.searchParams.set("q", `'${currentFolderId}' in parents and trashed = false`);
-         url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size)");
-         url.searchParams.set("orderBy", "name");
-         url.searchParams.set("pageSize", "1000");
-         url.searchParams.set("key", CONFIG.API_KEY);
-         if (pageToken) url.searchParams.set("pageToken", pageToken);
+          do {
+            const url = new URL("https://www.googleapis.com/drive/v3/files");
+            url.searchParams.set("q", `'${currentFolderId}' in parents and trashed = false`);
+            url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType,size)");
+            url.searchParams.set("orderBy", "name");
+            url.searchParams.set("pageSize", "1000");
+            url.searchParams.set("key", CONFIG.API_KEY);
+            if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-         const res = await fetch(url.toString());
-         const data = await res.json();
+            const res = await fetch(url.toString());
+            const data = await res.json();
 
-         if (!res.ok) {
-           const errMsg = data?.error?.message || `HTTP ${res.status}`;
-           throw new Error(errMsg);
-         }
+            if (!res.ok) {
+              const errMsg = data?.error?.message || `HTTP ${res.status}`;
+              throw new Error(errMsg);
+            }
 
-         if (Array.isArray(data.files)) {
-           for (const item of data.files) {
-             if (item.mimeType === "application/vnd.google-apps.folder") {
-               if (!visitedFolders.has(item.id)) {
-                 visitedFolders.add(item.id);
-                 folderQueue.push(item.id);
-               }
-             } else {
-               files.push(item);
-             }
-           }
-         }
-         pageToken = data.nextPageToken || null;
-       } while (pageToken);
-     }
+            if (Array.isArray(data.files)) {
+              for (const item of data.files) {
+                if (item.mimeType === "application/vnd.google-apps.folder") {
+                  if (!visitedFolders.has(item.id)) {
+                    visitedFolders.add(item.id);
+                    folderQueue.push(item.id);
+                  }
+                } else {
+                  files.push(item);
+                }
+              }
+            }
+            pageToken = data.nextPageToken || null;
+          } while (pageToken);
+        }
 
-     state.allTracks = files
-       .filter((f) => (f.mimeType && f.mimeType.startsWith("audio/")) || AUDIO_EXT_REGEX.test(f.name))
-       .map((f) => ({
-         id: f.id,
-         rawName: f.name,
-         title: cleanTrackName(f.name),
-         ext: getExtLabel(f.name),
-         sizeText: formatSize(f.size)
-       }));
+        state.allTracks = files
+          .filter((f) => (f.mimeType && f.mimeType.startsWith("audio/")) || AUDIO_EXT_REGEX.test(f.name))
+          .map((f) => ({
+            id: f.id,
+            rawName: f.name,
+            title: cleanTrackName(f.name),
+            ext: getExtLabel(f.name),
+            sizeText: formatSize(f.size)
+          }));
 
-     applyFilter();
-     showStatus("");
+        applyFilter();
+        showStatus("");
 
-     if (state.allTracks.length === 0) {
-       showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và quyền chia sẻ công khai (Người xem) của thư mục.", true);
-     }
-   } catch (err) {
-     console.error(err);
-     showStatus(`Lỗi tải danh sách: ${err.message}. Kiểm tra lại API Key, giới hạn domain trên Google Cloud hoặc quyền chia sẻ thư mục.`, true);
-     els.playlist.innerHTML = `<li class="empty-state">Không tải được danh sách bài hát.</li>`;
-   } finally {
-     els.btnRefresh.disabled = false;
-   }
- }
+        if (state.allTracks.length === 0) {
+          showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại FOLDER_ID và quyền chia sẻ công khai (Người xem) của thư mục.", true);
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus(`Lỗi tải danh sách: ${err.message}. Kiểm tra lại API Key, giới hạn domain trên Google Cloud hoặc quyền chia sẻ thư mục.`, true);
+        els.playlist.innerHTML = `<li class="empty-state">Không tải được danh sách bài hát.</li>`;
+      } finally {
+        els.btnRefresh.disabled = false;
+      }
+    }
 
     function applyFilter() {
       const keyword = els.searchInput.value.trim().toLowerCase();
