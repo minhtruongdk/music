@@ -910,6 +910,7 @@
 
     .pf-overlay.show { display: block; }
 
+
     .pf-layer {
       position: absolute;
       inset: 0;
@@ -997,6 +998,7 @@
 
     .pf-status.show { display: block; }
 
+
     .pf-controls {
       position: absolute;
       left: 50%;
@@ -1030,6 +1032,7 @@
       background: #1e232e;
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
+
 
     /* Skeleton loading rows */
     .skeleton-item {
@@ -1254,7 +1257,7 @@
 
         <div class="toolbar">
           <input type="text" id="searchInput" class="search-input" placeholder="Tìm tên bài hát hoặc ca sĩ..." autocomplete="off" />
-          <button class="btn" id="btnRefresh" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
+          <button class="btn" id="btnRefresh" type="button" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
         </div>
 
         <div class="playlist-card">
@@ -1530,6 +1533,7 @@
       els.statusBar.className = `status-bar show ${type === "error" ? "error" : type === "loading" ? "loading" : ""}`.trim();
     }
 
+
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
         "&": "&amp;",
@@ -1641,10 +1645,10 @@
       try { data = await res.json(); } catch (e) {}
 
       if (res.status === 401) {
-        throw new Error(data?.error || "Sai mã PIN gia đình.");
+        throw new Error((data && data.error) || "Sai mã PIN gia đình.");
       }
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || `Worker báo lỗi (HTTP ${res.status}).`);
+      if (!res.ok || !data || !data.ok) {
+        throw new Error((data && data.error) || `Worker báo lỗi (HTTP ${res.status}).`);
       }
       return data;
     }
@@ -1710,7 +1714,7 @@
       try {
         const res = await fetch(`${getWorkerBase()}/playlists?pin=${encodeURIComponent(state.familyPin)}`);
         const data = await res.json();
-        if (res.ok && data?.ok && Array.isArray(data.playlists)) {
+        if (res.ok && data && data.ok && Array.isArray(data.playlists)) {
           state.playlists = data.playlists;
           savePlaylistsCache();
           if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
@@ -2035,17 +2039,17 @@
 
             if (res.status === 401) {
               clearPin();
-              openPinModal(data?.error || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
-              throw new Error(data?.error || "Sai mã PIN gia đình.");
+              openPinModal((data && data.error) || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
+              throw new Error((data && data.error) || "Sai mã PIN gia đình.");
             }
 
             if (!res.ok) {
-              throw new Error(data?.error || `HTTP ${res.status}`);
+              throw new Error((data && data.error) || `HTTP ${res.status}`);
             }
 
             let addedInBatch = 0;
 
-            if (Array.isArray(data.files)) {
+            if (data && Array.isArray(data.files)) {
               for (const item of data.files) {
                 if (item.mimeType === "application/vnd.google-apps.folder") {
                   if (!visitedFolders.has(item.id)) {
@@ -2083,7 +2087,7 @@
               applyFilter();
             }
 
-            pageToken = data.nextPageToken || null;
+            pageToken = (data && data.nextPageToken) || null;
           } while (pageToken);
         }
 
@@ -2184,15 +2188,17 @@
 
     function updateMediaSession(track) {
       if (!("mediaSession" in navigator) || !track) return;
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: track.folderName || CONFIG.APP_TITLE,
-        album: CONFIG.APP_TITLE
-      });
-      navigator.mediaSession.setActionHandler("play", () => els.audio.play());
-      navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
-      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
-      navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: track.folderName || CONFIG.APP_TITLE,
+          album: CONFIG.APP_TITLE
+        });
+        navigator.mediaSession.setActionHandler("play", () => els.audio.play());
+        navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
+        navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+        navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
+      } catch (e) {}
     }
 
     function formatTrackMeta(track, extra = "") {
@@ -2387,7 +2393,7 @@
             { method: "DELETE" }
           );
           const data = await res.json();
-          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
           pl.fileIds = (pl.fileIds || []).filter((id) => id !== trackId);
         } else {
           const res = await fetch(
@@ -2399,7 +2405,7 @@
             }
           );
           const data = await res.json();
-          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
           if (!Array.isArray(pl.fileIds)) pl.fileIds = [];
           if (!pl.fileIds.includes(trackId)) pl.fileIds.push(trackId);
         }
@@ -2472,6 +2478,7 @@
         els.pfStatus.classList.add("show");
       }
     }
+
 
     function updatePfClockAndTrack() {
       try {
@@ -2652,7 +2659,7 @@
 
         if (setRes && setRes.ok) {
           const setData = await setRes.json().catch(() => null);
-          if (setData?.ok && setData.settings) {
+          if (setData && setData.ok && setData.settings) {
             pfState.settings = { ...DEFAULT_PF_SETTINGS, ...setData.settings };
             try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(pfState.settings)); } catch (e) {}
             applyPfSettingsToUI();
@@ -2661,8 +2668,8 @@
 
         if (photoRes) {
           const photoData = await photoRes.json().catch(() => null);
-          if (!photoRes.ok || !photoData?.ok) {
-            throw new Error(photoData?.error || `HTTP ${photoRes.status}`);
+          if (!photoRes.ok || !photoData || !photoData.ok) {
+            throw new Error((photoData && photoData.error) || `HTTP ${photoRes.status}`);
           }
           pfState.photos = Array.isArray(photoData.photos) ? photoData.photos : [];
           shufflePhotoDeck();
@@ -2914,11 +2921,12 @@
         return;
       }
 
-      const reason = mediaErr?.code === 4
+      const code = mediaErr ? mediaErr.code : 0;
+      const reason = code === 4
         ? `Thiết bị không hỗ trợ định dạng ${track.ext} hoặc lỗi luồng phát.`
-        : mediaErr?.code === 2
+        : code === 2
           ? "Mạng bị gián đoạn khi tải bài hát."
-          : mediaErr?.code === 3
+          : code === 3
             ? "Lỗi giải mã dữ liệu âm thanh."
             : "Không phát được bài hát.";
 
@@ -2959,8 +2967,8 @@
           body: JSON.stringify({ name })
         });
         const data = await res.json();
-        if (!res.ok || !data?.ok || !data.playlist) {
-          throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!res.ok || !data || !data.ok || !data.playlist) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
 
         state.playlists.push(data.playlist);
@@ -3020,10 +3028,10 @@
         );
         const data = await res.json().catch(() => null);
         if (res.status === 403) {
-          throw new Error(data?.error || "Sai mã PIN xác nhận. Không thể xóa playlist.");
+          throw new Error((data && data.error) || "Sai mã PIN xác nhận. Không thể xóa playlist.");
         }
-        if (!res.ok || !data?.ok) {
-          throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
 
         state.playlists = state.playlists.filter((p) => p.id !== plId);
