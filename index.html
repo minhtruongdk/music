@@ -765,6 +765,280 @@
       .volume-wrap { display: none; }
       .item-right { display: none; }
     }
+    /* === BỔ SUNG BƯỚC 3: HOME, PLAYLIST & KHUNG ẢNH === */
+    .header-right a.btn { text-decoration: none; }
+
+    .now-playing {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .now-playing-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .fav-now-btn {
+      height: 34px;
+      padding: 0 11px;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .sidebar-section-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px 4px;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+
+    .btn-mini-add {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-mini-add:hover { filter: brightness(1.12); }
+
+    .playlist-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-danger-sm {
+      height: 28px;
+      min-width: auto;
+      padding: 0 10px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .btn-danger-sm:hover {
+      background: rgba(239, 68, 68, 0.24);
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .row-action-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      line-height: 1;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .row-action-btn:hover {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .row-action-btn.remove:hover {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    /* Modal Playlist */
+    .fav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .fav-pl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .fav-pl-name {
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .fav-create-row {
+      display: flex;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    .fav-create-row .pin-input {
+      font-size: 0.92rem;
+      letter-spacing: 0;
+      padding: 9px 12px;
+    }
+
+    /* Photo Frame Overlay (Full-screen LG TV friendly) */
+    .pf-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 1200;
+      display: none;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .pf-overlay.show { display: block; }
+
+    .pf-layer {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 1.15s ease;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pf-layer.visible { opacity: 1; }
+
+    .pf-blur-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(28px) brightness(0.45);
+      transform: scale(1.14);
+      display: none;
+    }
+
+    .pf-overlay.mode-blur .pf-blur-bg { display: block; }
+
+    .pf-fg-img {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .pf-info {
+      position: absolute;
+      z-index: 5;
+      max-width: min(460px, 78vw);
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(10, 12, 16, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(238, 242, 247, 0.92);
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .pf-info.hidden { display: none; }
+    .pf-info.pf-pos-bl { left: 24px; bottom: 24px; right: auto; top: auto; }
+    .pf-info.pf-pos-br { right: 24px; bottom: 24px; left: auto; top: auto; text-align: right; }
+    .pf-info.pf-pos-tl { left: 24px; top: 24px; right: auto; bottom: auto; }
+    .pf-info.pf-pos-tr { right: 24px; top: 24px; left: auto; bottom: auto; text-align: right; }
+
+    .pf-clock {
+      font-size: 1.55rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .pf-track {
+      font-size: 0.86rem;
+      color: rgba(238, 242, 247, 0.78);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pf-status {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background: rgba(15, 17, 21, 0.86);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.92rem;
+      display: none;
+      text-align: center;
+      max-width: 85vw;
+    }
+
+    .pf-status.show { display: block; }
+
+    .pf-controls {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 17, 21, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 94vw;
+    }
+
+    .pf-overlay.controls-visible .pf-controls {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 520px) {
+      .fav-now-btn { padding: 0 9px; font-size: 0.76rem; }
+      .pf-clock { font-size: 1.25rem; }
+    }
   </style>
 </head>
 <body>
@@ -781,6 +1055,8 @@
         <h1 id="appTitle">Kho Nhạc Google Drive</h1>
       </div>
       <div class="header-right">
+        <a class="btn auth-btn" href="/" aria-label="Quay về Home Dashboard">← Home</a>
+        <button class="btn auth-btn" id="btnPhotoFrame" type="button">🖼 Khung ảnh</button>
         <span class="badge" id="totalBadge">0 bài</span>
         <button class="btn primary auth-btn" id="btnAuth" type="button">Nhập mã PIN</button>
       </div>
@@ -817,8 +1093,11 @@
       <main class="main-col">
         <div class="player-card">
           <div class="now-playing">
-            <div class="track-title" id="trackTitle">Chưa chọn bài hát</div>
-            <div class="track-meta" id="trackMeta">Chọn một bài trong danh sách bên dưới để bắt đầu</div>
+            <div class="now-playing-info">
+              <div class="track-title" id="trackTitle">Chưa chọn bài hát</div>
+              <div class="track-meta" id="trackMeta">Chọn một bài trong danh sách bên dưới để bắt đầu</div>
+            </div>
+            <button class="btn fav-now-btn" id="btnAddNowPlaying" type="button" title="Thêm bài đang phát vào Playlist">★ Yêu thích</button>
           </div>
 
           <div class="progress-wrap">
@@ -853,7 +1132,10 @@
         <div class="playlist-card">
           <div class="playlist-header">
             <span class="playlist-header-title" id="playlistTitle">Danh sách bài hát — Tất cả bài hát</span>
-            <span class="playlist-header-count" id="playlistCount">0 bài</span>
+            <div class="playlist-header-right">
+              <button class="btn btn-danger-sm" id="btnDeletePlaylist" type="button" style="display:none;">Xóa playlist</button>
+              <span class="playlist-header-count" id="playlistCount">0 bài</span>
+            </div>
           </div>
           <ul id="playlist" class="playlist">
             <li class="empty-state">Nhập mã PIN gia đình để mở kho nhạc.</li>
@@ -876,7 +1158,63 @@
       </div>
     </form>
   </div>
+<!-- Hộp thoại Thêm vào Playlist / Tạo Playlist mới -->
+  <div class="pin-modal-backdrop" id="favModal" role="dialog" aria-modal="true" aria-labelledby="favModalTitle">
+    <div class="pin-modal">
+      <h2 id="favModalTitle">Playlist yêu thích</h2>
+      <p id="favModalTrackLabel">Chọn playlist để lưu bài hát hoặc tạo danh sách mới.</p>
+      <div class="fav-list" id="favPlaylistRows"></div>
+      <form class="fav-create-row" id="favCreateForm">
+        <input type="text" id="newPlNameInput" class="pin-input" maxlength="60" placeholder="Đặt tên playlist mới..." autocomplete="off" />
+        <button type="submit" class="btn primary" id="btnCreatePlSubmit">Tạo</button>
+      </form>
+      <div class="pin-error" id="favModalError"></div>
+      <div class="pin-actions">
+        <button type="button" class="btn" id="btnFavClose">Đóng</button>
+      </div>
+    </div>
+  </div>
 
+  <!-- Hộp thoại Xóa cả Playlist (Bắt buộc gõ lại Mã PIN) -->
+  <div class="pin-modal-backdrop" id="delPlModal" role="dialog" aria-modal="true" aria-labelledby="delPlTitle">
+    <form class="pin-modal" id="delPlForm">
+      <h2 id="delPlTitle">Xác nhận xóa Playlist</h2>
+      <p id="delPlDesc">Nhập lại mã PIN gia đình để xóa vĩnh viễn playlist này (không xóa file nhạc trên Google Drive).</p>
+      <input type="password" id="delPlPinInput" class="pin-input" placeholder="Gõ lại mã PIN gia đình..." autocomplete="off" />
+      <div class="pin-error" id="delPlError"></div>
+      <div class="pin-actions">
+        <button type="button" class="btn" id="btnDelPlCancel">Hủy</button>
+        <button type="submit" class="btn btn-danger-sm" id="btnDelPlSubmit" style="height:40px;padding:0 16px;font-size:0.88rem;">Xóa vĩnh viễn</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Lớp phủ Khung ảnh gia đình (Bật/tắt thủ công) -->
+  <div class="pf-overlay mode-blur" id="photoFrameOverlay" aria-hidden="true">
+    <div class="pf-layer" id="pfLayerA">
+      <img class="pf-blur-bg" alt="" />
+      <img class="pf-fg-img" alt="" />
+    </div>
+    <div class="pf-layer" id="pfLayerB">
+      <img class="pf-blur-bg" alt="" />
+      <img class="pf-fg-img" alt="" />
+    </div>
+
+    <div class="pf-info pf-pos-bl" id="pfInfo">
+      <div class="pf-clock" id="pfClock">--:--</div>
+      <div class="pf-track" id="pfTrack">Chưa chọn bài hát</div>
+    </div>
+
+    <div class="pf-status" id="pfStatus"></div>
+
+    <div class="pf-controls" id="pfControls">
+      <button type="button" class="btn" id="pfBtnPrevTrack" aria-label="Bài trước">⏮</button>
+      <button type="button" class="btn primary" id="pfBtnPlayTrack" aria-label="Phát hoặc tạm dừng">▶</button>
+      <button type="button" class="btn" id="pfBtnNextTrack" aria-label="Bài tiếp theo">⏭</button>
+      <button type="button" class="btn" id="pfBtnNextPhoto" aria-label="Đổi ảnh tiếp theo">🖼 Ảnh tiếp</button>
+      <button type="button" class="btn" id="pfBtnClose" aria-label="Đóng khung ảnh">✕ Thoát</button>
+    </div>
+  </div>
   <audio id="audioPlayer" preload="metadata"></audio>
 
   <script>
@@ -1201,7 +1539,9 @@
       state.directCountMap = directCountMap;
       state.totalCountMap = totalCountMap;
 
-      if (state.selectedFolderId !== ALL_FOLDER_ID &&
+      const isCustomPl = typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:");
+      if (!isCustomPl &&
+          state.selectedFolderId !== ALL_FOLDER_ID &&
           state.selectedFolderId !== CONFIG.FOLDER_ID &&
           !nodeMap.has(state.selectedFolderId)) {
         state.selectedFolderId = ALL_FOLDER_ID;
@@ -1227,6 +1567,12 @@
     function getSelectedFolderName() {
       if (state.selectedFolderId === ALL_FOLDER_ID) return "Tất cả bài hát";
       if (state.selectedFolderId === CONFIG.FOLDER_ID) return "Thư mục gốc";
+
+      if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
+        const plId = state.selectedFolderId.slice("__PL__:".length);
+        const pl = (state.playlists || []).find((p) => p.id === plId);
+        return pl ? `★ ${pl.name}` : "Playlist yêu thích";
+      }
 
       const parts = [];
       let cur = state.folderMap.get(state.selectedFolderId);
@@ -1306,6 +1652,11 @@
           <line x1="3" y1="18" x2="3.01" y2="18"></line>
         </svg>`;
 
+      const starSvg = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+        </svg>`;
+
       const chevronSvg = `
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="9 18 15 12 9 6"></polyline>
@@ -1328,6 +1679,36 @@
         </li>
       `;
 
+      // Nhóm Playlist yêu thích (Cloudflare D1)
+      const playlists = state.playlists || [];
+      const trackIdSet = new Set(state.allTracks.map((t) => t.id));
+      html += `
+        <li class="folder-divider" aria-hidden="true"></li>
+        <li class="sidebar-section-row">
+          <span>Playlist yêu thích</span>
+          <button type="button" class="btn-mini-add" data-open-create-pl="1">+ Tạo</button>
+        </li>
+      `;
+
+      if (playlists.length === 0) {
+        html += `<li style="padding:4px 12px 6px;font-size:0.78rem;color:var(--muted);">Chưa có playlist nào</li>`;
+      } else {
+        for (const pl of playlists) {
+          const plSelId = `__PL__:${pl.id}`;
+          const plCount = state.allTracks.length > 0
+            ? (pl.fileIds || []).filter((fid) => trackIdSet.has(fid)).length
+            : (pl.fileIds || []).length;
+          html += `
+            <li class="folder-item ${state.selectedFolderId === plSelId ? "active" : ""}" style="--depth:0" data-folder-id="${escapeHtml(plSelId)}">
+              <span class="tree-spacer" aria-hidden="true"></span>
+              <span class="folder-icon">${starSvg}</span>
+              <span class="folder-name">${escapeHtml(pl.name)}</span>
+              <span class="folder-count">${plCount}</span>
+            </li>
+          `;
+        }
+      }
+
       const treeHtml = renderFolderBranch(CONFIG.FOLDER_ID, 0, folderSvg, chevronSvg);
       if (treeHtml) {
         html += `<li class="folder-divider" aria-hidden="true"></li>` + treeHtml;
@@ -1336,135 +1717,20 @@
       els.folderList.innerHTML = html;
     }
 
-    async function loadPlaylist() {
-      if (!state.familyPin) {
-        openPinModal();
-        return;
-      }
-
-      const hadExistingTracks = state.allTracks.length > 0;
-      if (!hadExistingTracks) {
-        renderSkeletons();
-      }
-
-      showStatus("Đang quét thư mục và các album trên Google Drive...", "loading");
-      els.btnRefresh.disabled = true;
-
-      try {
-        const folderQueue = [{ id: CONFIG.FOLDER_ID, path: "" }];
-        const visitedFolders = new Set([CONFIG.FOLDER_ID]);
-        const folderMap = new Map([[CONFIG.FOLDER_ID, {
-          id: CONFIG.FOLDER_ID,
-          name: "Thư mục gốc",
-          parentId: null
-        }]]);
-        const collectedTracks = [];
-
-        while (folderQueue.length > 0) {
-          const currentFolder = folderQueue.shift();
-          let pageToken = null;
-
-          showStatus(
-            currentFolder.path
-              ? `Đang quét: ${currentFolder.path} (${collectedTracks.length} bài)...`
-              : `Đang quét thư mục chính (${collectedTracks.length} bài)...`,
-            "loading"
-          );
-
-          do {
-            const url = new URL(`${getWorkerBase()}/list`);
-            url.searchParams.set("folderId", currentFolder.id);
-            url.searchParams.set("pin", state.familyPin);
-            if (pageToken) url.searchParams.set("pageToken", pageToken);
-
-            const res = await fetch(url.toString());
-            let data = null;
-            try { data = await res.json(); } catch (e) {}
-
-            if (res.status === 401) {
-              clearPin();
-              openPinModal(data?.error || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
-              throw new Error(data?.error || "Sai mã PIN gia đình.");
-            }
-
-            if (!res.ok) {
-              throw new Error(data?.error || `HTTP ${res.status}`);
-            }
-
-            let addedInBatch = 0;
-
-            if (Array.isArray(data.files)) {
-              for (const item of data.files) {
-                if (item.mimeType === "application/vnd.google-apps.folder") {
-                  if (!visitedFolders.has(item.id)) {
-                    visitedFolders.add(item.id);
-                    folderMap.set(item.id, {
-                      id: item.id,
-                      name: item.name,
-                      parentId: currentFolder.id
-                    });
-                    const nextPath = currentFolder.path
-                      ? `${currentFolder.path} / ${item.name}`
-                      : item.name;
-                    folderQueue.push({ id: item.id, path: nextPath });
-                  }
-                } else if ((item.mimeType && item.mimeType.startsWith("audio/")) || AUDIO_EXT_REGEX.test(item.name)) {
-                  collectedTracks.push({
-                    id: item.id,
-                    rawName: item.name,
-                    title: cleanTrackName(item.name),
-                    ext: getExtLabel(item.name),
-                    sizeBytes: Number(item.size) || 0,
-                    sizeText: formatSize(item.size),
-                    folderId: currentFolder.id,
-                    folderName: currentFolder.path || "Thư mục gốc"
-                  });
-                  addedInBatch += 1;
-                }
-              }
-            }
-
-            if (addedInBatch > 0 && !hadExistingTracks) {
-              state.allTracks = [...collectedTracks];
-              rebuildFoldersFromTracks(state.allTracks, Array.from(folderMap.values()));
-              renderFolders();
-              applyFilter();
-            }
-
-            pageToken = data.nextPageToken || null;
-          } while (pageToken);
-        }
-
-        state.allTracks = collectedTracks;
-        rebuildFoldersFromTracks(state.allTracks, Array.from(folderMap.values()));
-        renderFolders();
-        applyFilter();
-
-        if (state.allTracks.length === 0) {
-          showStatus("Không tìm thấy file nhạc nào. Kiểm tra lại bạn đã chia sẻ thư mục Music cho email Service Account chưa.", "error");
-        } else {
-          saveCache(state.allTracks, state.folderNodes);
-          showStatus("");
-        }
-      } catch (err) {
-        console.error(err);
-        showStatus(`Lỗi tải danh sách: ${err.message}`, "error");
-        if (state.allTracks.length === 0) {
-          els.playlist.innerHTML = `<li class="empty-state">Không tải được danh sách. Hãy kiểm tra mã PIN hoặc bấm Làm mới.</li>`;
-        }
-      } finally {
-        els.btnRefresh.disabled = false;
-      }
-    }
-
     function applyFilter() {
       const keyword = els.searchInput.value.trim().toLowerCase();
+      const isCustomPl = typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:");
       let baseList;
 
       if (state.selectedFolderId === ALL_FOLDER_ID) {
         baseList = state.allTracks;
       } else if (state.selectedFolderId === CONFIG.FOLDER_ID) {
         baseList = state.allTracks.filter((t) => (t.folderId || CONFIG.FOLDER_ID) === CONFIG.FOLDER_ID);
+      } else if (isCustomPl) {
+        const plId = state.selectedFolderId.slice("__PL__:".length);
+        const pl = (state.playlists || []).find((p) => p.id === plId);
+        const trackMap = new Map(state.allTracks.map((t) => [t.id, t]));
+        baseList = pl ? (pl.fileIds || []).map((fid) => trackMap.get(fid)).filter(Boolean) : [];
       } else {
         const allowedIds = getDescendantFolderIds(state.selectedFolderId);
         baseList = state.allTracks.filter((t) => allowedIds.has(t.folderId));
@@ -1479,6 +1745,10 @@
 
       els.playlistTitle.textContent = `Danh sách bài hát — ${getSelectedFolderName()}`;
       els.playlistCount.textContent = `${state.filteredTracks.length} bài`;
+
+      const delBtn = document.getElementById("btnDeletePlaylist");
+      if (delBtn) delBtn.style.display = isCustomPl ? "inline-flex" : "none";
+
       renderPlaylist();
     }
 
@@ -1488,8 +1758,9 @@
         return;
       }
 
+      const isCustomPl = typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:");
       const hasSubfolders = (state.childrenByParent.get(state.selectedFolderId) || []).length > 0;
-      const showFolderInRow = state.selectedFolderId === ALL_FOLDER_ID ||
+      const showFolderInRow = isCustomPl || state.selectedFolderId === ALL_FOLDER_ID ||
         (state.selectedFolderId !== CONFIG.FOLDER_ID && hasSubfolders);
 
       const html = state.filteredTracks.map((track, idx) => {
@@ -1499,6 +1770,9 @@
           : [track.ext, track.sizeText];
         const sub = subParts.filter(Boolean).join(" • ");
         const rightMeta = [track.ext, track.sizeText].filter(Boolean).join(" • ");
+        const removeBtnHtml = isCustomPl
+          ? `<button type="button" class="row-action-btn remove" data-remove-track="${escapeHtml(track.id)}" title="Gỡ bài này khỏi playlist">×</button>`
+          : "";
 
         return `
           <li class="playlist-item ${isPlaying ? "playing" : ""}" data-id="${escapeHtml(track.id)}">
@@ -1508,6 +1782,10 @@
               <div class="item-sub">${escapeHtml(sub)}</div>
             </div>
             <span class="item-right">${escapeHtml(rightMeta)}</span>
+            <div class="row-actions">
+              <button type="button" class="row-action-btn" data-add-fav="${escapeHtml(track.id)}" title="Thêm vào Playlist yêu thích">+</button>
+              ${removeBtnHtml}
+            </div>
           </li>
         `;
       }).join("");
@@ -1724,6 +2002,7 @@
     });
 
     els.playlist.addEventListener("click", (e) => {
+      if (e.target.closest(".row-action-btn")) return;
       const item = e.target.closest(".playlist-item");
       if (!item) return;
       playTrackById(item.dataset.id);
@@ -1830,7 +2109,12 @@
     });
 
     document.addEventListener("keydown", (e) => {
-      if (document.activeElement === els.searchInput || document.activeElement === els.pinInput) return;
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.code === "Escape") {
+        if (typeof closePhotoFrame === "function") closePhotoFrame();
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         togglePlay();
@@ -1913,8 +2197,713 @@
         openPinModal();
       }
     }
+// =========================================================================
+    // MODULE ĐỘC LẬP BƯỚC 3: PLAYLIST (D1) & KHUNG ẢNH THỦ CÔNG (TV)
+    // =========================================================================
+    const PLAYLIST_CACHE_KEY = "family_hub_playlists_v1";
+    const SETTINGS_CACHE_KEY = "family_hub_settings_v1";
+    const DEFAULT_PF_SETTINGS = {
+      photo_portrait_mode: "blur",
+      photo_interval_sec: "15",
+      photo_show_info: "true"
+    };
 
+    state.playlists = [];
+
+    const extEls = {
+      btnPhotoFrame: document.getElementById("btnPhotoFrame"),
+      btnAddNowPlaying: document.getElementById("btnAddNowPlaying"),
+      btnDeletePlaylist: document.getElementById("btnDeletePlaylist"),
+      favModal: document.getElementById("favModal"),
+      favModalTitle: document.getElementById("favModalTitle"),
+      favModalTrackLabel: document.getElementById("favModalTrackLabel"),
+      favPlaylistRows: document.getElementById("favPlaylistRows"),
+      favCreateForm: document.getElementById("favCreateForm"),
+      newPlNameInput: document.getElementById("newPlNameInput"),
+      btnCreatePlSubmit: document.getElementById("btnCreatePlSubmit"),
+      favModalError: document.getElementById("favModalError"),
+      btnFavClose: document.getElementById("btnFavClose"),
+      delPlModal: document.getElementById("delPlModal"),
+      delPlDesc: document.getElementById("delPlDesc"),
+      delPlForm: document.getElementById("delPlForm"),
+      delPlPinInput: document.getElementById("delPlPinInput"),
+      delPlError: document.getElementById("delPlError"),
+      btnDelPlCancel: document.getElementById("btnDelPlCancel"),
+      btnDelPlSubmit: document.getElementById("btnDelPlSubmit"),
+      pfOverlay: document.getElementById("photoFrameOverlay"),
+      pfLayerA: document.getElementById("pfLayerA"),
+      pfLayerB: document.getElementById("pfLayerB"),
+      pfInfo: document.getElementById("pfInfo"),
+      pfClock: document.getElementById("pfClock"),
+      pfTrack: document.getElementById("pfTrack"),
+      pfStatus: document.getElementById("pfStatus"),
+      pfControls: document.getElementById("pfControls"),
+      pfBtnPrevTrack: document.getElementById("pfBtnPrevTrack"),
+      pfBtnPlayTrack: document.getElementById("pfBtnPlayTrack"),
+      pfBtnNextTrack: document.getElementById("pfBtnNextTrack"),
+      pfBtnNextPhoto: document.getElementById("pfBtnNextPhoto"),
+      pfBtnClose: document.getElementById("pfBtnClose")
+    };
+
+    const favState = {
+      targetTrackId: null,
+      deletingPlaylistId: null
+    };
+
+    const pfState = {
+      isOpen: false,
+      settings: { ...DEFAULT_PF_SETTINGS },
+      photos: [],
+      deck: [],
+      deckIndex: 0,
+      activeLayer: "A",
+      timerId: null,
+      clockTimerId: null,
+      cornerTimerId: null,
+      cornerIdx: 0,
+      controlsHideTimerId: null,
+      wakeLock: null,
+      preloadImg: null,
+      renderReqId: 0
+    };
+
+    function readPlaylistsCache() {
+      try {
+        const raw = localStorage.getItem(PLAYLIST_CACHE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) state.playlists = parsed;
+      } catch (e) {}
+    }
+
+    function savePlaylistsCache() {
+      try {
+        localStorage.setItem(PLAYLIST_CACHE_KEY, JSON.stringify(state.playlists));
+      } catch (e) {}
+    }
+
+    async function loadPlaylistsFromWorker() {
+      if (!state.familyPin) return;
+      try {
+        const res = await fetch(`${getWorkerBase()}/playlists?pin=${encodeURIComponent(state.familyPin)}`);
+        const data = await res.json();
+        if (res.ok && data?.ok && Array.isArray(data.playlists)) {
+          state.playlists = data.playlists;
+          savePlaylistsCache();
+          if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
+            const curId = state.selectedFolderId.slice("__PL__:".length);
+            if (!state.playlists.some((p) => p.id === curId)) {
+              state.selectedFolderId = ALL_FOLDER_ID;
+            }
+          }
+          renderFolders();
+          applyFilter();
+        }
+      } catch (e) {
+        console.warn("Không tải được playlists:", e);
+      }
+    }
+
+    function showFavError(msg) {
+      if (!msg) {
+        extEls.favModalError.textContent = "";
+        extEls.favModalError.classList.remove("show");
+      } else {
+        extEls.favModalError.textContent = msg;
+        extEls.favModalError.classList.add("show");
+      }
+    }
+
+    function renderFavModalRows() {
+      const trackId = favState.targetTrackId;
+      if (state.playlists.length === 0) {
+        extEls.favPlaylistRows.innerHTML = `<div style="font-size:0.84rem;color:var(--muted);padding:6px 2px;">Chưa có playlist nào. Nhập tên bên dưới để tạo danh sách đầu tiên.</div>`;
+        return;
+      }
+
+      extEls.favPlaylistRows.innerHTML = state.playlists.map((pl) => {
+        const hasTrack = trackId ? (pl.fileIds || []).includes(trackId) : false;
+        const btnHtml = trackId
+          ? `<button type="button" class="btn ${hasTrack ? "active" : ""}" style="height:32px;padding:0 11px;font-size:0.8rem;" data-toggle-pl="${escapeHtml(pl.id)}">${hasTrack ? "✓ Đã lưu" : "+ Thêm"}</button>`
+          : `<span style="font-size:0.78rem;color:var(--muted);">${(pl.fileIds || []).length} bài</span>`;
+        return `
+          <div class="fav-pl-row">
+            <span class="fav-pl-name">★ ${escapeHtml(pl.name)}</span>
+            ${btnHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openFavModal(trackId = null) {
+      if (!state.familyPin) {
+        openPinModal("Vui lòng nhập mã PIN để quản lý Playlist.");
+        return;
+      }
+      favState.targetTrackId = trackId;
+      showFavError("");
+      extEls.newPlNameInput.value = "";
+
+      if (trackId) {
+        const track = state.allTracks.find((t) => t.id === trackId);
+        extEls.favModalTitle.textContent = "Thêm vào Playlist yêu thích";
+        extEls.favModalTrackLabel.textContent = track ? `Bài hát: ${track.title}` : "Chọn playlist để lưu bài hát.";
+      } else {
+        extEls.favModalTitle.textContent = "Tạo Playlist mới";
+        extEls.favModalTrackLabel.textContent = "Đặt tên danh sách yêu thích (dùng chung cho cả gia đình trên mọi thiết bị).";
+      }
+
+      renderFavModalRows();
+      extEls.favModal.classList.add("show");
+      if (!trackId) setTimeout(() => extEls.newPlNameInput.focus(), 50);
+    }
+
+    function closeFavModal() {
+      extEls.favModal.classList.remove("show");
+      showFavError("");
+    }
+
+    async function toggleTrackInPlaylist(playlistId, trackId) {
+      const pl = state.playlists.find((p) => p.id === playlistId);
+      if (!pl || !trackId) return;
+      const alreadyIn = (pl.fileIds || []).includes(trackId);
+
+      try {
+        if (alreadyIn) {
+          const res = await fetch(
+            `${getWorkerBase()}/playlists/${encodeURIComponent(playlistId)}/tracks/${encodeURIComponent(trackId)}?pin=${encodeURIComponent(state.familyPin)}`,
+            { method: "DELETE" }
+          );
+          const data = await res.json();
+          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          pl.fileIds = (pl.fileIds || []).filter((id) => id !== trackId);
+        } else {
+          const res = await fetch(
+            `${getWorkerBase()}/playlists/${encodeURIComponent(playlistId)}/tracks?pin=${encodeURIComponent(state.familyPin)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ fileId: trackId })
+            }
+          );
+          const data = await res.json();
+          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          if (!Array.isArray(pl.fileIds)) pl.fileIds = [];
+          if (!pl.fileIds.includes(trackId)) pl.fileIds.push(trackId);
+        }
+
+        savePlaylistsCache();
+        renderFavModalRows();
+        renderFolders();
+        if (state.selectedFolderId === `__PL__:${playlistId}`) applyFilter();
+      } catch (err) {
+        showFavError(`Lỗi cập nhật playlist: ${err.message}`);
+      }
+    }
+
+    function openDeletePlaylistModal() {
+      if (typeof state.selectedFolderId !== "string" || !state.selectedFolderId.startsWith("__PL__:")) return;
+      const plId = state.selectedFolderId.slice("__PL__:".length);
+      const pl = state.playlists.find((p) => p.id === plId);
+      if (!pl) return;
+
+      favState.deletingPlaylistId = pl.id;
+      extEls.delPlDesc.textContent = `Bạn sắp xóa playlist "${pl.name}". Nhập lại mã PIN gia đình để xác nhận (không xóa file nhạc gốc trên Google Drive).`;
+      extEls.delPlPinInput.value = "";
+      extEls.delPlError.textContent = "";
+      extEls.delPlError.classList.remove("show");
+      extEls.delPlModal.classList.add("show");
+      setTimeout(() => extEls.delPlPinInput.focus(), 50);
+    }
+
+    function closeDeletePlaylistModal() {
+      extEls.delPlModal.classList.remove("show");
+      extEls.delPlPinInput.value = "";
+      extEls.delPlError.classList.remove("show");
+      favState.deletingPlaylistId = null;
+    }
+
+    // --- KHUNG ẢNH GIA ĐÌNH (MANUAL PHOTO FRAME) ---
+    function readCachedPfSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            pfState.settings = { ...DEFAULT_PF_SETTINGS, ...parsed };
+          }
+        }
+      } catch (e) {}
+    }
+
+    function applyPfSettingsToUI() {
+      const mode = pfState.settings.photo_portrait_mode === "black" ? "black" : "blur";
+      extEls.pfOverlay.classList.toggle("mode-blur", mode === "blur");
+      const showInfo = String(pfState.settings.photo_show_info) !== "false";
+      extEls.pfInfo.classList.toggle("hidden", !showInfo);
+    }
+
+    function getPfIntervalMs() {
+      const sec = Number(pfState.settings.photo_interval_sec);
+      const safeSec = Number.isFinite(sec) ? Math.min(300, Math.max(5, Math.round(sec))) : 15;
+      return safeSec * 1000;
+    }
+
+    function showPfStatus(msg) {
+      if (!msg) {
+        extEls.pfStatus.textContent = "";
+        extEls.pfStatus.classList.remove("show");
+      } else {
+        extEls.pfStatus.textContent = msg;
+        extEls.pfStatus.classList.add("show");
+      }
+    }
+
+    function updatePfClockAndTrack() {
+      try {
+        extEls.pfClock.textContent = new Date().toLocaleTimeString("vi-VN", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      } catch (e) {}
+      extEls.pfTrack.textContent = els.trackTitle.textContent || "Chưa chọn bài hát";
+      extEls.pfBtnPlayTrack.textContent = els.audio.paused ? "▶" : "⏸";
+    }
+
+    function shiftPfCorner() {
+      const classes = ["pf-pos-bl", "pf-pos-br", "pf-pos-tl", "pf-pos-tr"];
+      pfState.cornerIdx = (pfState.cornerIdx + 1) % classes.length;
+      extEls.pfInfo.classList.remove(...classes);
+      extEls.pfInfo.classList.add(classes[pfState.cornerIdx]);
+    }
+
+    function revealPfControls() {
+      if (!pfState.isOpen) return;
+      extEls.pfOverlay.classList.add("controls-visible");
+      clearTimeout(pfState.controlsHideTimerId);
+      pfState.controlsHideTimerId = setTimeout(() => {
+        extEls.pfOverlay.classList.remove("controls-visible");
+      }, 4500);
+    }
+
+    async function requestPfWakeLock() {
+      try {
+        if ("wakeLock" in navigator && !pfState.wakeLock) {
+          pfState.wakeLock = await navigator.wakeLock.request("screen");
+          pfState.wakeLock.addEventListener("release", () => { pfState.wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+    async function releasePfWakeLock() {
+      try {
+        if (pfState.wakeLock) {
+          await pfState.wakeLock.release();
+          pfState.wakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    function buildPhotoUrl(photo) {
+      return `${getWorkerBase()}/photo/${encodeURIComponent(photo.id)}?size=1920&pin=${encodeURIComponent(state.familyPin)}`;
+    }
+
+    function shufflePhotoDeck(lastShownId = null) {
+      const arr = [...pfState.photos];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      if (lastShownId && arr.length > 1 && arr[0].id === lastShownId) {
+        [arr[0], arr[1]] = [arr[1], arr[0]];
+      }
+      pfState.deck = arr;
+      pfState.deckIndex = 0;
+    }
+
+    function peekNextPhoto() {
+      if (pfState.photos.length === 0) return null;
+      if (pfState.deckIndex < pfState.deck.length) return pfState.deck[pfState.deckIndex];
+      return pfState.deck[0] || null;
+    }
+
+    function scheduleNextPhoto() {
+      clearTimeout(pfState.timerId);
+      if (!pfState.isOpen || pfState.photos.length <= 1) return;
+      pfState.timerId = setTimeout(() => showNextPhoto(0), getPfIntervalMs());
+    }
+
+    function preloadUpcomingPhoto() {
+      const next = peekNextPhoto();
+      if (!next) return;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = buildPhotoUrl(next);
+      pfState.preloadImg = img;
+    }
+
+    function showNextPhoto(failCount = 0) {
+      if (!pfState.isOpen || pfState.photos.length === 0) return;
+
+      if (pfState.deckIndex >= pfState.deck.length) {
+        const prevPhoto = pfState.deck[pfState.deck.length - 1];
+        shufflePhotoDeck(prevPhoto ? prevPhoto.id : null);
+      }
+
+      const photo = pfState.deck[pfState.deckIndex];
+      pfState.deckIndex += 1;
+      if (!photo) return;
+
+      pfState.renderReqId += 1;
+      const reqId = pfState.renderReqId;
+      const photoUrl = buildPhotoUrl(photo);
+
+      const nextLayerKey = pfState.activeLayer === "A" ? "B" : "A";
+      const nextLayer = nextLayerKey === "A" ? extEls.pfLayerA : extEls.pfLayerB;
+      const prevLayer = pfState.activeLayer === "A" ? extEls.pfLayerA : extEls.pfLayerB;
+      const fgImg = nextLayer.querySelector(".pf-fg-img");
+      const bgImg = nextLayer.querySelector(".pf-blur-bg");
+
+      const loader = new Image();
+      loader.decoding = "async";
+      loader.onload = () => {
+        if (!pfState.isOpen || reqId !== pfState.renderReqId) return;
+        showPfStatus("");
+        fgImg.src = photoUrl;
+        if (pfState.settings.photo_portrait_mode !== "black") {
+          bgImg.src = photoUrl;
+        } else {
+          bgImg.removeAttribute("src");
+        }
+
+        nextLayer.classList.add("visible");
+        prevLayer.classList.remove("visible");
+        pfState.activeLayer = nextLayerKey;
+
+        // Giải phóng RAM ảnh cũ sau khi chuyển cảnh xong
+        setTimeout(() => {
+          if (!prevLayer.classList.contains("visible")) {
+            prevLayer.querySelector(".pf-fg-img").removeAttribute("src");
+            prevLayer.querySelector(".pf-blur-bg").removeAttribute("src");
+          }
+        }, 1300);
+
+        preloadUpcomingPhoto();
+        scheduleNextPhoto();
+      };
+
+      loader.onerror = () => {
+        if (!pfState.isOpen || reqId !== pfState.renderReqId) return;
+        if (failCount < Math.min(3, pfState.photos.length)) {
+          showNextPhoto(failCount + 1);
+        } else {
+          showPfStatus("Không tải được ảnh từ Google Drive. Kiểm tra lại kết nối mạng.");
+          scheduleNextPhoto();
+        }
+      };
+
+      loader.src = photoUrl;
+    }
+
+    async function openPhotoFrame() {
+      if (!state.familyPin) {
+        openPinModal("Vui lòng nhập mã PIN để mở Khung ảnh gia đình.");
+        return;
+      }
+
+      pfState.isOpen = true;
+      readCachedPfSettings();
+      applyPfSettingsToUI();
+      updatePfClockAndTrack();
+
+      extEls.pfOverlay.classList.add("show");
+      extEls.pfOverlay.setAttribute("aria-hidden", "false");
+      showPfStatus("Đang tải ảnh gia đình từ Google Drive...");
+      revealPfControls();
+      requestPfWakeLock();
+
+      clearInterval(pfState.clockTimerId);
+      pfState.clockTimerId = setInterval(updatePfClockAndTrack, 10000);
+      clearInterval(pfState.cornerTimerId);
+      pfState.cornerTimerId = setInterval(shiftPfCorner, 180000);
+
+      try {
+        const [setRes, photoRes] = await Promise.all([
+          fetch(`${getWorkerBase()}/settings?pin=${encodeURIComponent(state.familyPin)}`).catch(() => null),
+          pfState.photos.length > 0
+            ? Promise.resolve(null)
+            : fetch(`${getWorkerBase()}/photos?pin=${encodeURIComponent(state.familyPin)}`)
+        ]);
+
+        if (!pfState.isOpen) return;
+
+        if (setRes && setRes.ok) {
+          const setData = await setRes.json().catch(() => null);
+          if (setData?.ok && setData.settings) {
+            pfState.settings = { ...DEFAULT_PF_SETTINGS, ...setData.settings };
+            try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(pfState.settings)); } catch (e) {}
+            applyPfSettingsToUI();
+          }
+        }
+
+        if (photoRes) {
+          const photoData = await photoRes.json().catch(() => null);
+          if (!photoRes.ok || !photoData?.ok) {
+            throw new Error(photoData?.error || `HTTP ${photoRes.status}`);
+          }
+          pfState.photos = Array.isArray(photoData.photos) ? photoData.photos : [];
+          shufflePhotoDeck();
+        }
+
+        if (pfState.photos.length === 0) {
+          showPfStatus("Thư mục ảnh hiện đang trống. Hãy tải ảnh lên Google Drive rồi thử lại.");
+          return;
+        }
+
+        showNextPhoto(0);
+      } catch (err) {
+        if (pfState.isOpen) {
+          showPfStatus(`Lỗi tải khung ảnh: ${err.message}`);
+        }
+      }
+    }
+
+    function closePhotoFrame() {
+      if (!pfState.isOpen) return;
+      pfState.isOpen = false;
+      pfState.renderReqId += 1;
+      clearTimeout(pfState.timerId);
+      clearTimeout(pfState.controlsHideTimerId);
+      clearInterval(pfState.clockTimerId);
+      clearInterval(pfState.cornerTimerId);
+      pfState.preloadImg = null;
+      releasePfWakeLock();
+
+      extEls.pfOverlay.classList.remove("show", "controls-visible");
+      extEls.pfOverlay.setAttribute("aria-hidden", "true");
+      [extEls.pfLayerA, extEls.pfLayerB].forEach((layer) => {
+        layer.classList.remove("visible");
+        layer.querySelector(".pf-fg-img").removeAttribute("src");
+        layer.querySelector(".pf-blur-bg").removeAttribute("src");
+      });
+      showPfStatus("");
+    }
+
+    function initFamilyExtensions() {
+      readPlaylistsCache();
+      renderFolders();
+      applyFilter();
+
+      // Đồng bộ tự động khi đăng nhập hoặc thoát PIN (không sửa hàm cũ)
+      const _origSavePin = savePin;
+      savePin = function (pin) {
+        _origSavePin(pin);
+        loadPlaylistsFromWorker();
+      };
+
+      const _origClearPin = clearPin;
+      clearPin = function () {
+        _origClearPin();
+        closePhotoFrame();
+        state.playlists = [];
+        pfState.photos = [];
+        if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
+          state.selectedFolderId = ALL_FOLDER_ID;
+        }
+        renderFolders();
+        applyFilter();
+      };
+
+      // Nút + Tạo playlist ở cột trái
+      els.folderList.addEventListener("click", (e) => {
+        const createBtn = e.target.closest("[data-open-create-pl]");
+        if (!createBtn) return;
+        e.stopPropagation();
+        openFavModal(null);
+      });
+
+      // Nút + và × trên từng dòng bài hát
+      els.playlist.addEventListener("click", (e) => {
+        const addBtn = e.target.closest("[data-add-fav]");
+        if (addBtn) {
+          e.stopPropagation();
+          openFavModal(addBtn.dataset.addFav);
+          return;
+        }
+        const remBtn = e.target.closest("[data-remove-track]");
+        if (remBtn && typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
+          e.stopPropagation();
+          const plId = state.selectedFolderId.slice("__PL__:".length);
+          toggleTrackInPlaylist(plId, remBtn.dataset.removeTrack);
+        }
+      });
+
+      // Nút ★ Yêu thích trên khung bài đang phát
+      extEls.btnAddNowPlaying.addEventListener("click", () => {
+        if (!state.currentTrackId) {
+          showStatus("Hãy chọn và phát một bài hát trước khi lưu vào Playlist.");
+          return;
+        }
+        openFavModal(state.currentTrackId);
+      });
+
+      // Tương tác trong hộp thoại Playlist
+      extEls.favPlaylistRows.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-toggle-pl]");
+        if (!btn || !favState.targetTrackId) return;
+        toggleTrackInPlaylist(btn.dataset.togglePl, favState.targetTrackId);
+      });
+
+      extEls.favCreateForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = extEls.newPlNameInput.value.trim();
+        if (!name) {
+          showFavError("Vui lòng nhập tên playlist.");
+          return;
+        }
+
+        extEls.btnCreatePlSubmit.disabled = true;
+        showFavError("");
+
+        try {
+          const res = await fetch(`${getWorkerBase()}/playlists?pin=${encodeURIComponent(state.familyPin)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name })
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok || !data.playlist) {
+            throw new Error(data?.error || `HTTP ${res.status}`);
+          }
+
+          state.playlists.push(data.playlist);
+          extEls.newPlNameInput.value = "";
+
+          if (favState.targetTrackId) {
+            await toggleTrackInPlaylist(data.playlist.id, favState.targetTrackId);
+          } else {
+            savePlaylistsCache();
+            renderFavModalRows();
+            renderFolders();
+          }
+        } catch (err) {
+          showFavError(`Không tạo được playlist: ${err.message}`);
+        } finally {
+          extEls.btnCreatePlSubmit.disabled = false;
+        }
+      });
+
+      extEls.btnFavClose.addEventListener("click", closeFavModal);
+      extEls.favModal.addEventListener("click", (e) => {
+        if (e.target === extEls.favModal) closeFavModal();
+      });
+
+      // Xóa cả Playlist (bắt buộc nhập tay Mã PIN)
+      extEls.btnDeletePlaylist.addEventListener("click", openDeletePlaylistModal);
+      extEls.btnDelPlCancel.addEventListener("click", closeDeletePlaylistModal);
+      extEls.delPlModal.addEventListener("click", (e) => {
+        if (e.target === extEls.delPlModal) closeDeletePlaylistModal();
+      });
+
+      extEls.delPlForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const plId = favState.deletingPlaylistId;
+        const confirmPin = extEls.delPlPinInput.value.trim();
+        if (!plId) return;
+        if (!confirmPin) {
+          extEls.delPlError.textContent = "Vui lòng gõ lại mã PIN gia đình để xác nhận xóa.";
+          extEls.delPlError.classList.add("show");
+          return;
+        }
+
+        extEls.btnDelPlSubmit.disabled = true;
+        extEls.delPlError.classList.remove("show");
+
+        try {
+          const res = await fetch(
+            `${getWorkerBase()}/playlists/${encodeURIComponent(plId)}?pin=${encodeURIComponent(state.familyPin)}`,
+            {
+              method: "DELETE",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Confirm-Pin": confirmPin
+              },
+              body: JSON.stringify({ confirmPin })
+            }
+          );
+          const data = await res.json().catch(() => null);
+          if (res.status === 403) {
+            throw new Error(data?.error || "Sai mã PIN xác nhận. Không thể xóa playlist.");
+          }
+          if (!res.ok || !data?.ok) {
+            throw new Error(data?.error || `HTTP ${res.status}`);
+          }
+
+          state.playlists = state.playlists.filter((p) => p.id !== plId);
+          savePlaylistsCache();
+          state.selectedFolderId = ALL_FOLDER_ID;
+          renderFolders();
+          applyFilter();
+          closeDeletePlaylistModal();
+          showStatus("Đã xóa playlist thành công.");
+        } catch (err) {
+          extEls.delPlError.textContent = err.message;
+          extEls.delPlError.classList.add("show");
+        } finally {
+          extEls.btnDelPlSubmit.disabled = false;
+        }
+      });
+
+      // Khung ảnh thủ công
+      extEls.btnPhotoFrame.addEventListener("click", openPhotoFrame);
+      extEls.pfBtnClose.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closePhotoFrame();
+      });
+      extEls.pfBtnPrevTrack.addEventListener("click", (e) => {
+        e.stopPropagation();
+        playPrev();
+        revealPfControls();
+      });
+      extEls.pfBtnPlayTrack.addEventListener("click", (e) => {
+        e.stopPropagation();
+        togglePlay();
+        revealPfControls();
+      });
+      extEls.pfBtnNextTrack.addEventListener("click", (e) => {
+        e.stopPropagation();
+        playNext(true);
+        revealPfControls();
+      });
+      extEls.pfBtnNextPhoto.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearTimeout(pfState.timerId);
+        showNextPhoto(0);
+        revealPfControls();
+      });
+
+      extEls.pfOverlay.addEventListener("pointermove", revealPfControls);
+      extEls.pfOverlay.addEventListener("click", revealPfControls);
+
+      // Tự đồng bộ tên bài & trạng thái nút Play lên Khung ảnh khi tự chuyển bài
+      els.audio.addEventListener("play", updatePfClockAndTrack);
+      els.audio.addEventListener("pause", updatePfClockAndTrack);
+      els.audio.addEventListener("playing", updatePfClockAndTrack);
+
+      const titleObserver = new MutationObserver(updatePfClockAndTrack);
+      titleObserver.observe(els.trackTitle, { childList: true, characterData: true, subtree: true });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && pfState.isOpen) {
+          requestPfWakeLock();
+        }
+      });
+
+      if (state.familyPin) {
+        loadPlaylistsFromWorker();
+      }
+    }
     init();
+    initFamilyExtensions();
   </script>
 </body>
 </html>
