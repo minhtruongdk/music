@@ -910,6 +910,18 @@
 
     .pf-overlay.show { display: block; }
 
+    /* Video câm siêu nhỏ (Cách 1) giữ sáng màn hình cho LG webOS */
+    .pf-keepawake-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.01;
+      pointer-events: none;
+      z-index: 2;
+    }
+
     .pf-layer {
       position: absolute;
       inset: 0;
@@ -997,6 +1009,27 @@
 
     .pf-status.show { display: block; }
 
+    .pf-toast {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 17, 21, 0.88);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: var(--text);
+      font-size: 0.86rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      max-width: 88vw;
+      text-align: center;
+    }
+
+    .pf-toast.show { opacity: 1; }
+
     .pf-controls {
       position: absolute;
       left: 50%;
@@ -1029,6 +1062,12 @@
       border-radius: 999px;
       background: #1e232e;
       border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .pf-pill-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     /* Skeleton loading rows */
@@ -1335,6 +1374,7 @@
     </div>
 
     <div class="pf-status" id="pfStatus"></div>
+    <div class="pf-toast" id="pfToast"></div>
 
     <div class="pf-controls" id="pfControls">
       <button type="button" class="btn media-btn" id="pfBtnPrevTrack" aria-label="Bài trước">
@@ -1362,6 +1402,20 @@
         </svg>
         <span>Ảnh tiếp</span>
       </button>
+      <button type="button" class="btn pf-pill-btn" id="pfBtnKeepAwake" aria-label="Bật hoặc tắt giữ sáng màn hình TV">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <span id="pfKeepAwakeLabel">Giữ sáng</span>
+      </button>
       <button type="button" class="btn pf-pill-btn" id="pfBtnClose" aria-label="Đóng khung ảnh">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1373,6 +1427,9 @@
   </div>
 
   <audio id="audioPlayer" preload="metadata"></audio>
+
+  <!-- Thư viện NoSleep 0.9.0 (chứa video MP4/WebM câm siêu nhẹ để test giữ sáng LG TV) -->
+  <script src="https://cdn.jsdelivr.net/npm/nosleep.js@0.9.0/dist/NoSleep.min.js"></script>
 
   <script>
     const CONFIG = {
@@ -1464,11 +1521,14 @@
       pfClock: document.getElementById("pfClock"),
       pfTrack: document.getElementById("pfTrack"),
       pfStatus: document.getElementById("pfStatus"),
+      pfToast: document.getElementById("pfToast"),
       pfControls: document.getElementById("pfControls"),
       pfBtnPrevTrack: document.getElementById("pfBtnPrevTrack"),
       pfBtnPlayTrack: document.getElementById("pfBtnPlayTrack"),
       pfBtnNextTrack: document.getElementById("pfBtnNextTrack"),
       pfBtnNextPhoto: document.getElementById("pfBtnNextPhoto"),
+      pfBtnKeepAwake: document.getElementById("pfBtnKeepAwake"),
+      pfKeepAwakeLabel: document.getElementById("pfKeepAwakeLabel"),
       pfBtnClose: document.getElementById("pfBtnClose")
     };
 
@@ -1508,7 +1568,11 @@
       cornerTimerId: null,
       cornerIdx: 0,
       controlsHideTimerId: null,
+      toastTimerId: null,
       wakeLock: null,
+      keepAwakeOn: false,
+      noSleep: null,
+      keepAwakeVideo: null,
       preloadImg: null,
       renderReqId: 0
     };
@@ -1532,11 +1596,11 @@
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'"
       }[m]));
     }
 
@@ -2436,7 +2500,7 @@
     }
 
     // =========================================================================
-    // KHUNG ẢNH GIA ĐÌNH (BẬT/TẮT THỦ CÔNG, ĐỌC CÀI ĐẶT TỪ INDSTILLINGER)
+    // KHUNG ẢNH GIA ĐÌNH + CÁCH 1 GIỮ SÁNG TV (VIDEO MP4 CÂM SIÊU NHẸ)
     // =========================================================================
     function readCachedPfSettings() {
       try {
@@ -2470,6 +2534,103 @@
       } else {
         els.pfStatus.textContent = msg;
         els.pfStatus.classList.add("show");
+      }
+    }
+
+    function showPfToast(msg, durationMs = 3000) {
+      clearTimeout(pfState.toastTimerId);
+      if (!msg) {
+        els.pfToast.classList.remove("show");
+        return;
+      }
+      els.pfToast.textContent = msg;
+      els.pfToast.classList.add("show");
+      pfState.toastTimerId = setTimeout(() => {
+        els.pfToast.classList.remove("show");
+      }, durationMs);
+    }
+
+    function updateKeepAwakeUI() {
+      els.pfBtnKeepAwake.classList.toggle("active", pfState.keepAwakeOn);
+      els.pfKeepAwakeLabel.textContent = pfState.keepAwakeOn ? "Giữ sáng: BẬT" : "Giữ sáng";
+    }
+
+    async function startKeepAwakeVideo() {
+      if (typeof window.NoSleep !== "function") {
+        showPfToast("Không tải được thư viện video giữ sáng (kiểm tra mạng).", 4000);
+        return;
+      }
+
+      const wasAudioPlaying = !els.audio.paused;
+
+      if (!pfState.noSleep) {
+        pfState.noSleep = new window.NoSleep();
+      }
+
+      const video = pfState.noSleep.noSleepVideo;
+      if (!video) {
+        showPfToast("Trình duyệt không khởi tạo được thẻ video giữ sáng.", 4000);
+        return;
+      }
+
+      // Ưu tiên nguồn MP4 (H.264) để kích hoạt đúng bộ giải mã video phần cứng của LG webOS
+      const mp4Source = video.querySelector('source[type="video/mp4"]');
+      if (mp4Source && video.firstChild !== mp4Source) {
+        video.insertBefore(mp4Source, video.firstChild);
+      }
+
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      video.setAttribute("loop", "");
+      video.className = "pf-keepawake-video";
+
+      if (!video.parentElement) {
+        els.pfOverlay.appendChild(video);
+      }
+      pfState.keepAwakeVideo = video;
+
+      try {
+        await video.play();
+        pfState.keepAwakeOn = true;
+        updateKeepAwakeUI();
+        showPfToast("Đã bật Giữ sáng TV (video MP4 câm siêu nhẹ).", 3200);
+
+        if (wasAudioPlaying) {
+          setTimeout(() => {
+            if (pfState.keepAwakeOn && els.audio.paused) {
+              showPfToast("TV vừa tạm dừng nhạc khi chạy video giữ sáng. Thử bấm Phát lại để kiểm tra.", 5500);
+            }
+          }, 800);
+        }
+      } catch (err) {
+        pfState.keepAwakeOn = false;
+        updateKeepAwakeUI();
+        showPfToast(`Không bật được Giữ sáng TV: ${err.message}`, 4500);
+      }
+    }
+
+    function stopKeepAwakeVideo(silent = false) {
+      pfState.keepAwakeOn = false;
+      if (pfState.keepAwakeVideo) {
+        try { pfState.keepAwakeVideo.pause(); } catch (e) {}
+      }
+      if (pfState.noSleep && typeof pfState.noSleep.disable === "function") {
+        try { pfState.noSleep.disable(); } catch (e) {}
+      }
+      updateKeepAwakeUI();
+      if (!silent) {
+        showPfToast("Đã tắt Giữ sáng TV.", 2200);
+      }
+    }
+
+    function toggleKeepAwakeVideo() {
+      if (pfState.keepAwakeOn) {
+        stopKeepAwakeVideo(false);
+      } else {
+        startKeepAwakeVideo();
       }
     }
 
@@ -2628,6 +2789,7 @@
       readCachedPfSettings();
       applyPfSettingsToUI();
       updatePfClockAndTrack();
+      updateKeepAwakeUI();
 
       els.pfOverlay.classList.add("show");
       els.pfOverlay.setAttribute("aria-hidden", "false");
@@ -2687,11 +2849,14 @@
       pfState.renderReqId += 1;
       clearTimeout(pfState.timerId);
       clearTimeout(pfState.controlsHideTimerId);
+      clearTimeout(pfState.toastTimerId);
       clearInterval(pfState.clockTimerId);
       clearInterval(pfState.cornerTimerId);
       pfState.preloadImg = null;
+      stopKeepAwakeVideo(true);
       releasePfWakeLock();
 
+      els.pfToast.classList.remove("show");
       els.pfOverlay.classList.remove("show", "controls-visible");
       els.pfOverlay.setAttribute("aria-hidden", "true");
       [els.pfLayerA, els.pfLayerB].forEach((layer) => {
@@ -3066,6 +3231,11 @@
       e.stopPropagation();
       clearTimeout(pfState.timerId);
       showNextPhoto(0);
+      revealPfControls();
+    });
+    els.pfBtnKeepAwake.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleKeepAwakeVideo();
       revealPfControls();
     });
     els.pfOverlay.addEventListener("pointermove", revealPfControls);
