@@ -1293,7 +1293,7 @@
 
         <div class="toolbar">
           <input type="text" id="searchInput" class="search-input" placeholder="Tìm tên bài hát hoặc ca sĩ..." autocomplete="off" />
-          <button class="btn" id="btnRefresh" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
+          <button class="btn" id="btnRefresh" type="button" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
         </div>
 
         <div class="playlist-card">
@@ -1427,9 +1427,6 @@
   </div>
 
   <audio id="audioPlayer" preload="metadata"></audio>
-
-  <!-- Thư viện NoSleep 0.9.0 (chứa video MP4/WebM câm siêu nhẹ để test giữ sáng LG TV) -->
-
 
   <script>
     const CONFIG = {
@@ -1594,6 +1591,12 @@
       els.statusBar.className = `status-bar show ${type === "error" ? "error" : type === "loading" ? "loading" : ""}`.trim();
     }
 
+    window.addEventListener("error", (ev) => {
+      if (ev && ev.message) {
+        showStatus(`Lỗi trình duyệt: ${ev.message}`, "error");
+      }
+    });
+
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
         "&": "&",
@@ -1705,10 +1708,10 @@
       try { data = await res.json(); } catch (e) {}
 
       if (res.status === 401) {
-        throw new Error(data?.error || "Sai mã PIN gia đình.");
+        throw new Error((data && data.error) || "Sai mã PIN gia đình.");
       }
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || `Worker báo lỗi (HTTP ${res.status}).`);
+      if (!res.ok || !data || !data.ok) {
+        throw new Error((data && data.error) || `Worker báo lỗi (HTTP ${res.status}).`);
       }
       return data;
     }
@@ -1774,7 +1777,7 @@
       try {
         const res = await fetch(`${getWorkerBase()}/playlists?pin=${encodeURIComponent(state.familyPin)}`);
         const data = await res.json();
-        if (res.ok && data?.ok && Array.isArray(data.playlists)) {
+        if (res.ok && data && data.ok && Array.isArray(data.playlists)) {
           state.playlists = data.playlists;
           savePlaylistsCache();
           if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
@@ -2099,17 +2102,17 @@
 
             if (res.status === 401) {
               clearPin();
-              openPinModal(data?.error || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
-              throw new Error(data?.error || "Sai mã PIN gia đình.");
+              openPinModal((data && data.error) || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
+              throw new Error((data && data.error) || "Sai mã PIN gia đình.");
             }
 
             if (!res.ok) {
-              throw new Error(data?.error || `HTTP ${res.status}`);
+              throw new Error((data && data.error) || `HTTP ${res.status}`);
             }
 
             let addedInBatch = 0;
 
-            if (Array.isArray(data.files)) {
+            if (data && Array.isArray(data.files)) {
               for (const item of data.files) {
                 if (item.mimeType === "application/vnd.google-apps.folder") {
                   if (!visitedFolders.has(item.id)) {
@@ -2147,7 +2150,7 @@
               applyFilter();
             }
 
-            pageToken = data.nextPageToken || null;
+            pageToken = (data && data.nextPageToken) || null;
           } while (pageToken);
         }
 
@@ -2248,15 +2251,17 @@
 
     function updateMediaSession(track) {
       if (!("mediaSession" in navigator) || !track) return;
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: track.folderName || CONFIG.APP_TITLE,
-        album: CONFIG.APP_TITLE
-      });
-      navigator.mediaSession.setActionHandler("play", () => els.audio.play());
-      navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
-      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
-      navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: track.folderName || CONFIG.APP_TITLE,
+          album: CONFIG.APP_TITLE
+        });
+        navigator.mediaSession.setActionHandler("play", () => els.audio.play());
+        navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
+        navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+        navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
+      } catch (e) {}
     }
 
     function formatTrackMeta(track, extra = "") {
@@ -2451,7 +2456,7 @@
             { method: "DELETE" }
           );
           const data = await res.json();
-          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
           pl.fileIds = (pl.fileIds || []).filter((id) => id !== trackId);
         } else {
           const res = await fetch(
@@ -2463,7 +2468,7 @@
             }
           );
           const data = await res.json();
-          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
           if (!Array.isArray(pl.fileIds)) pl.fileIds = [];
           if (!pl.fileIds.includes(trackId)) pl.fileIds.push(trackId);
         }
@@ -2500,7 +2505,7 @@
     }
 
     // =========================================================================
-    // KHUNG ẢNH GIA ĐÌNH + CÁCH 1 GIỮ SÁNG TV (VIDEO MP4 CÂM SIÊU NHẸ)
+    // KHUNG ẢNH GIA ĐÌNH + CÁCH 1 GIỮ SÁNG TV (TẢI NGẦM CHỈ KHI BẤM NÚT)
     // =========================================================================
     function readCachedPfSettings() {
       try {
@@ -2555,33 +2560,51 @@
       els.pfKeepAwakeLabel.textContent = pfState.keepAwakeOn ? "Giữ sáng: BẬT" : "Giữ sáng";
     }
 
-    function loadNoSleepScript() {
-      if (typeof window.NoSleep === "function") return Promise.resolve();
+    function loadScriptWithTimeout(src, timeoutMs = 6000) {
       return new Promise((resolve, reject) => {
         const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/nosleep.js@0.9.0/dist/NoSleep.min.js";
+        script.src = src;
         script.async = true;
         const timer = setTimeout(() => {
           script.remove();
-          reject(new Error("Quá thời gian tải thư viện giữ sáng."));
-        }, 6000);
+          reject(new Error("Hết thời gian tải"));
+        }, timeoutMs);
         script.onload = () => {
           clearTimeout(timer);
           if (typeof window.NoSleep === "function") resolve();
-          else reject(new Error("Thư viện giữ sáng không khởi tạo được."));
+          else reject(new Error("Không khởi tạo được thư viện"));
         };
         script.onerror = () => {
           clearTimeout(timer);
           script.remove();
-          reject(new Error("Không tải được thư viện từ CDN."));
+          reject(new Error("Lỗi tải từ CDN"));
         };
         document.head.appendChild(script);
       });
     }
 
+    async function ensureNoSleepLoaded() {
+      if (typeof window.NoSleep === "function") return;
+      const urls = [
+        "https://cdn.jsdelivr.net/npm/nosleep.js@0.9.0/dist/NoSleep.min.js",
+        "https://unpkg.com/nosleep.js@0.9.0/dist/NoSleep.min.js"
+      ];
+      let lastErr = null;
+      for (const u of urls) {
+        try {
+          await loadScriptWithTimeout(u, 6000);
+          return;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Không tải được thư viện giữ sáng.");
+    }
+
     async function startKeepAwakeVideo() {
+      showPfToast("Đang bật chế độ giữ sáng TV...", 2500);
       try {
-        await loadNoSleepScript();
+        await ensureNoSleepLoaded();
       } catch (err) {
         showPfToast(`Không bật được Giữ sáng TV: ${err.message}`, 4500);
         return;
@@ -2599,6 +2622,7 @@
         return;
       }
 
+      // Ưu tiên nguồn MP4 (H.264) để kích hoạt đúng bộ giải mã video phần cứng của LG webOS
       const mp4Source = video.querySelector('source[type="video/mp4"]');
       if (mp4Source && video.firstChild !== mp4Source) {
         video.insertBefore(mp4Source, video.firstChild);
@@ -2839,7 +2863,7 @@
 
         if (setRes && setRes.ok) {
           const setData = await setRes.json().catch(() => null);
-          if (setData?.ok && setData.settings) {
+          if (setData && setData.ok && setData.settings) {
             pfState.settings = { ...DEFAULT_PF_SETTINGS, ...setData.settings };
             try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(pfState.settings)); } catch (e) {}
             applyPfSettingsToUI();
@@ -2848,8 +2872,8 @@
 
         if (photoRes) {
           const photoData = await photoRes.json().catch(() => null);
-          if (!photoRes.ok || !photoData?.ok) {
-            throw new Error(photoData?.error || `HTTP ${photoRes.status}`);
+          if (!photoRes.ok || !photoData || !photoData.ok) {
+            throw new Error((photoData && photoData.error) || `HTTP ${photoRes.status}`);
           }
           pfState.photos = Array.isArray(photoData.photos) ? photoData.photos : [];
           shufflePhotoDeck();
@@ -3104,11 +3128,12 @@
         return;
       }
 
-      const reason = mediaErr?.code === 4
+      const code = mediaErr ? mediaErr.code : 0;
+      const reason = code === 4
         ? `Thiết bị không hỗ trợ định dạng ${track.ext} hoặc lỗi luồng phát.`
-        : mediaErr?.code === 2
+        : code === 2
           ? "Mạng bị gián đoạn khi tải bài hát."
-          : mediaErr?.code === 3
+          : code === 3
             ? "Lỗi giải mã dữ liệu âm thanh."
             : "Không phát được bài hát.";
 
@@ -3149,8 +3174,8 @@
           body: JSON.stringify({ name })
         });
         const data = await res.json();
-        if (!res.ok || !data?.ok || !data.playlist) {
-          throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!res.ok || !data || !data.ok || !data.playlist) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
 
         state.playlists.push(data.playlist);
@@ -3210,10 +3235,10 @@
         );
         const data = await res.json().catch(() => null);
         if (res.status === 403) {
-          throw new Error(data?.error || "Sai mã PIN xác nhận. Không thể xóa playlist.");
+          throw new Error((data && data.error) || "Sai mã PIN xác nhận. Không thể xóa playlist.");
         }
-        if (!res.ok || !data?.ok) {
-          throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!res.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
 
         state.playlists = state.playlists.filter((p) => p.id !== plId);
