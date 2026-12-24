@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>Test Giữ Sáng LG TV (Cách 2: Canvas → Video)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --border: #262c38;
+      --text: #eef2f7;
+      --muted: #8b95a7;
+      --accent: #10b981;
+      --accent-dim: rgba(16, 185, 129, 0.14);
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 760px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .diag-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .diag-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .diag-val {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .ok { color: var(--accent); }
+    .bad { color: #fca5a5; }
+    .warn { color: #fcd34d; }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: #202530;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 50px;
+      padding: 0 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .btn:hover { background: #2a303e; }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #062117;
+      border-color: var(--accent);
+    }
+
+    .btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+      min-height: 76px;
+      white-space: pre-line;
+    }
+
+    /* Fullscreen Video Test Stage */
+    .stage {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 9999;
+      display: none;
+      overflow: hidden;
+    }
+
+    .stage.show {
+      display: block;
+    }
+
+    .stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+
+    .stage-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 17, 21, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      z-index: 10;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 94vw;
+    }
+
+    .stage-bar .btn {
+      height: 44px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="top-row">
+      <h1>Test Giữ Sáng LG TV — Cách 2 (Canvas → Video)</h1>
+      <a class="btn" href="./" style="height:38px;font-size:0.86rem;padding:0 14px;">← Về Kho Nhạc</a>
+    </div>
+
+    <p class="sub">
+      Trang này tách biệt hoàn toàn với Kho Nhạc để kiểm tra xem trình duyệt LG webOS có chịu giữ sáng màn hình khi phát một thẻ <strong>&lt;video&gt; toàn màn hình thật (1280×720)</strong> xuất từ Canvas hay không.
+    </p>
+
+    <div class="diag-grid">
+      <div class="diag-item">
+        <span class="diag-label">Canvas captureStream()</span>
+        <span class="diag-val" id="diagCapture">Đang kiểm tra...</span>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Fullscreen API</span>
+        <span class="diag-val" id="diagFullscreen">Đang kiểm tra...</span>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Trạng thái Video</span>
+        <span class="diag-val" id="diagVideo">Chưa chạy</span>
+      </div>
+      <div class="diag-item">
+        <span class="diag-label">Audio chạy song song</span>
+        <span class="diag-val" id="diagAudio">Đang tắt</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn primary" id="btnStart">▶ Bắt đầu Test (Video Toàn Màn Hình)</button>
+      <button type="button" class="btn" id="btnToggleAudio">🔊 Bật Audio chạy song song</button>
+    </div>
+
+    <div class="log-box" id="logBox">Sẵn sàng. Bấm "Bắt đầu Test" rồi để yên điều khiển 5–10 phút để kiểm tra xem TV có còn nhảy ra đồng hồ không.</div>
+  </div>
+
+  <!-- Sân khấu Video toàn màn hình -->
+  <div class="stage" id="stage">
+    <video id="liveVideo" muted playsinline autoplay></video>
+    <div class="stage-bar">
+      <button type="button" class="btn" id="stageBtnAudio">🔊 Bật Audio test</button>
+      <button type="button" class="btn danger" id="stageBtnStop">✕ Dừng Test</button>
+    </div>
+  </div>
+
+  <audio id="testAudio" loop></audio>
+
+  <script>
+    const els = {
+      diagCapture: document.getElementById("diagCapture"),
+      diagFullscreen: document.getElementById("diagFullscreen"),
+      diagVideo: document.getElementById("diagVideo"),
+      diagAudio: document.getElementById("diagAudio"),
+      btnStart: document.getElementById("btnStart"),
+      btnToggleAudio: document.getElementById("btnToggleAudio"),
+      logBox: document.getElementById("logBox"),
+      stage: document.getElementById("stage"),
+      liveVideo: document.getElementById("liveVideo"),
+      stageBtnAudio: document.getElementById("stageBtnAudio"),
+      stageBtnStop: document.getElementById("stageBtnStop"),
+      testAudio: document.getElementById("testAudio")
+    };
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext("2d");
+
+    const state = {
+      running: false,
+      startTime: 0,
+      drawTimer: null,
+      stream: null,
+      frameCount: 0,
+      audioReady: false,
+      audioRequested: false
+    };
+
+    function log(msg) {
+      const now = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      els.logBox.textContent = `[${now}] ${msg}\n` + els.logBox.textContent;
+    }
+
+    function formatElapsed(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    // Tạo 1 file WAV 2 giây rất êm (âm trầm cực nhỏ) để test xem webOS có cho chạy song song <audio> + <video> không
+    function initTestWavAudio() {
+      if (state.audioReady) return;
+      const sampleRate = 8000;
+      const seconds = 2;
+      const numSamples = sampleRate * seconds;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      }
+
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+
+      // Tạo âm nhẹ êm tai (gần như im lặng, chỉ đủ để bộ giải mã audio hoạt động)
+      for (let i = 0; i < numSamples; i++) {
+        const sample = Math.sin((2 * Math.PI * 220 * i) / sampleRate) * 0.015;
+        view.setInt16(44 + i * 2, Math.floor(sample * 32767), true);
+      }
+
+      const blob = new Blob([buffer], { type: "audio/wav" });
+      els.testAudio.src = URL.createObjectURL(blob);
+      state.audioReady = true;
+    }
+
+    function updateAudioUI() {
+      const playing = !els.testAudio.paused && !els.testAudio.ended;
+      if (playing) {
+        els.diagAudio.textContent = "Đang phát song song (OK)";
+        els.diagAudio.className = "diag-val ok";
+        els.btnToggleAudio.textContent = "🔇 Tắt Audio test";
+        els.btnToggleAudio.classList.add("active");
+        els.stageBtnAudio.textContent = "🔇 Tắt Audio test";
+        els.stageBtnAudio.classList.add("active");
+      } else if (state.audioRequested) {
+        els.diagAudio.textContent = "Bị TV tạm dừng!";
+        els.diagAudio.className = "diag-val bad";
+        els.btnToggleAudio.textContent = "🔊 Thử bật lại Audio";
+        els.btnToggleAudio.classList.remove("active");
+        els.stageBtnAudio.textContent = "🔊 Audio bị dừng — Bật lại";
+        els.stageBtnAudio.classList.remove("active");
+      } else {
+        els.diagAudio.textContent = "Đang tắt";
+        els.diagAudio.className = "diag-val";
+        els.btnToggleAudio.textContent = "🔊 Bật Audio chạy song song";
+        els.btnToggleAudio.classList.remove("active");
+        els.stageBtnAudio.textContent = "🔊 Bật Audio test";
+        els.stageBtnAudio.classList.remove("active");
+      }
+    }
+
+    async function toggleAudioTest() {
+      initTestWavAudio();
+      if (els.testAudio.paused) {
+        state.audioRequested = true;
+        try {
+          await els.testAudio.play();
+          log("Audio test đã bắt đầu phát.");
+        } catch (err) {
+          state.audioRequested = false;
+          log("Không phát được Audio test: " + err.message);
+        }
+      } else {
+        state.audioRequested = false;
+        els.testAudio.pause();
+        log("Đã tắt Audio test.");
+      }
+      updateAudioUI();
+    }
+
+    function drawFrame() {
+      if (!state.running) return;
+      state.frameCount += 1;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const elapsed = Date.now() - state.startTime;
+      const elapsedText = formatElapsed(elapsed);
+      const clockText = new Date().toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+
+      // Nền tối phẳng + vòng tròn chuyển động nhẹ để mỗi khung hình đều thay đổi thật
+      ctx.fillStyle = "#0f1115";
+      ctx.fillRect(0, 0, w, h);
+
+      const angle = (state.frameCount * 0.04) % (Math.PI * 2);
+      const cx = w / 2 + Math.cos(angle) * 260;
+      const cy = h / 2 + Math.sin(angle) * 140;
+
+      const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 340);
+      grad.addColorStop(0, "rgba(16, 185, 129, 0.28)");
+      grad.addColorStop(1, "rgba(16, 185, 129, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Khung thông tin ở giữa (dịch nhẹ chống lưu ảnh)
+      const shiftX = Math.round(Math.sin(state.frameCount * 0.01) * 35);
+      const shiftY = Math.round(Math.cos(state.frameCount * 0.01) * 20);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8b95a7";
+      ctx.font = "600 28px sans-serif";
+      ctx.fillText("TEST GIỮ SÁNG LG TV (CANVAS → VIDEO 720P)", w / 2 + shiftX, h / 2 - 120 + shiftY);
+
+      ctx.fillStyle = "#eef2f7";
+      ctx.font = "700 112px sans-serif";
+      ctx.fillText(elapsedText, w / 2 + shiftX, h / 2 + 10 + shiftY);
+
+      ctx.fillStyle = "#10b981";
+      ctx.font = "600 32px sans-serif";
+      ctx.fillText("Giờ hiện tại: " + clockText + "  •  Frame #" + state.frameCount, w / 2 + shiftX, h / 2 + 78 + shiftY);
+
+      const audioText = !els.testAudio.paused
+        ? "Audio song song: ĐANG CHẠY OK"
+        : (state.audioRequested ? "Audio song song: BỊ TV TẠM DỪNG!" : "Audio song song: Đang tắt");
+      ctx.fillStyle = !els.testAudio.paused ? "#a7f3d0" : (state.audioRequested ? "#fca5a5" : "#8b95a7");
+      ctx.font = "500 26px sans-serif";
+      ctx.fillText(audioText, w / 2 + shiftX, h / 2 + 132 + shiftY);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 22px sans-serif";
+      ctx.fillText("Để yên điều khiển 5–10 phút. Nếu số phút chạy qua 05:00 mà TV không nhảy đồng hồ = THÀNH CÔNG.", w / 2, h - 105);
+    }
+
+    function requestFullscreenSafe(el) {
+      try {
+        if (el.requestFullscreen) return el.requestFullscreen();
+        if (el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
+      } catch (e) {}
+      return Promise.resolve();
+    }
+
+    function exitFullscreenSafe() {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      } catch (e) {}
+    }
+
+    async function startTest() {
+      const captureFn = canvas.captureStream || canvas.mozCaptureStream;
+      if (typeof captureFn !== "function") {
+        log("LỖI: Trình duyệt trên TV này không hỗ trợ canvas.captureStream(). Không thể dùng Cách 2.");
+        els.diagVideo.textContent = "Không hỗ trợ captureStream";
+        els.diagVideo.className = "diag-val bad";
+        return;
+      }
+
+      state.running = true;
+      state.startTime = Date.now();
+      state.frameCount = 0;
+
+      els.stage.classList.add("show");
+      drawFrame();
+
+      clearInterval(state.drawTimer);
+      state.drawTimer = setInterval(drawFrame, 100); // 10 FPS nhẹ máy TV
+
+      try {
+        state.stream = captureFn.call(canvas, 10);
+        els.liveVideo.srcObject = state.stream;
+        els.liveVideo.muted = true;
+        await els.liveVideo.play();
+
+        els.diagVideo.textContent = "Đang phát (" + (els.liveVideo.videoWidth || 1280) + "×" + (els.liveVideo.videoHeight || 720) + ")";
+        els.diagVideo.className = "diag-val ok";
+        log("Video Canvas 1280×720 đã bắt đầu chạy.");
+
+        await requestFullscreenSafe(els.stage).catch(() => {});
+      } catch (err) {
+        log("LỖI chạy thẻ <video>: " + err.message);
+        els.diagVideo.textContent = "Lỗi: " + err.message;
+        els.diagVideo.className = "diag-val bad";
+      }
+    }
+
+    function stopTest() {
+      state.running = false;
+      clearInterval(state.drawTimer);
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      els.liveVideo.pause();
+      els.liveVideo.srcObject = null;
+      els.stage.classList.remove("show");
+      exitFullscreenSafe();
+      els.diagVideo.textContent = "Đã dừng";
+      els.diagVideo.className = "diag-val";
+      log("Đã dừng bài test.");
+    }
+
+    // Kiểm tra khả năng trình duyệt khi mở trang
+    function checkSupport() {
+      const hasCapture = typeof (canvas.captureStream || canvas.mozCaptureStream) === "function";
+      els.diagCapture.textContent = hasCapture ? "Có hỗ trợ" : "Không hỗ trợ";
+      els.diagCapture.className = "diag-val " + (hasCapture ? "ok" : "bad");
+
+      const hasFs = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      els.diagFullscreen.textContent = hasFs ? "Có hỗ trợ" : "Không hỗ trợ";
+      els.diagFullscreen.className = "diag-val " + (hasFs ? "ok" : "warn");
+    }
+
+    els.btnStart.addEventListener("click", startTest);
+    els.stageBtnStop.addEventListener("click", stopTest);
+    els.btnToggleAudio.addEventListener("click", toggleAudioTest);
+    els.stageBtnAudio.addEventListener("click", toggleAudioTest);
+
+    els.testAudio.addEventListener("play", updateAudioUI);
+    els.testAudio.addEventListener("pause", updateAudioUI);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Escape" && state.running) stopTest();
+    });
+
+    checkSupport();
+    updateAudioUI();
+  </script>
+</body>
+</html>
