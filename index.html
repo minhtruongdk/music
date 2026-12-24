@@ -910,18 +910,6 @@
 
     .pf-overlay.show { display: block; }
 
-    /* Video câm siêu nhỏ (Cách 1) giữ sáng màn hình cho LG webOS */
-    .pf-keepawake-video {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 2px;
-      height: 2px;
-      opacity: 0.01;
-      pointer-events: none;
-      z-index: 2;
-    }
-
     .pf-layer {
       position: absolute;
       inset: 0;
@@ -1009,27 +997,6 @@
 
     .pf-status.show { display: block; }
 
-    .pf-toast {
-      position: absolute;
-      top: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 12;
-      padding: 10px 16px;
-      border-radius: 999px;
-      background: rgba(15, 17, 21, 0.88);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: var(--text);
-      font-size: 0.86rem;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-      max-width: 88vw;
-      text-align: center;
-    }
-
-    .pf-toast.show { opacity: 1; }
-
     .pf-controls {
       position: absolute;
       left: 50%;
@@ -1062,12 +1029,6 @@
       border-radius: 999px;
       background: #1e232e;
       border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .pf-pill-btn.active {
-      background: var(--accent-dim);
-      border-color: var(--accent);
-      color: var(--accent);
     }
 
     /* Skeleton loading rows */
@@ -1293,7 +1254,7 @@
 
         <div class="toolbar">
           <input type="text" id="searchInput" class="search-input" placeholder="Tìm tên bài hát hoặc ca sĩ..." autocomplete="off" />
-          <button class="btn" id="btnRefresh" type="button" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
+          <button class="btn" id="btnRefresh" aria-label="Tải lại danh sách từ Google Drive">Làm mới</button>
         </div>
 
         <div class="playlist-card">
@@ -1374,7 +1335,6 @@
     </div>
 
     <div class="pf-status" id="pfStatus"></div>
-    <div class="pf-toast" id="pfToast"></div>
 
     <div class="pf-controls" id="pfControls">
       <button type="button" class="btn media-btn" id="pfBtnPrevTrack" aria-label="Bài trước">
@@ -1401,20 +1361,6 @@
           <polyline points="21 15 16 10 5 21"></polyline>
         </svg>
         <span>Ảnh tiếp</span>
-      </button>
-      <button type="button" class="btn pf-pill-btn" id="pfBtnKeepAwake" aria-label="Bật hoặc tắt giữ sáng màn hình TV">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-        <span id="pfKeepAwakeLabel">Giữ sáng</span>
       </button>
       <button type="button" class="btn pf-pill-btn" id="pfBtnClose" aria-label="Đóng khung ảnh">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1518,14 +1464,11 @@
       pfClock: document.getElementById("pfClock"),
       pfTrack: document.getElementById("pfTrack"),
       pfStatus: document.getElementById("pfStatus"),
-      pfToast: document.getElementById("pfToast"),
       pfControls: document.getElementById("pfControls"),
       pfBtnPrevTrack: document.getElementById("pfBtnPrevTrack"),
       pfBtnPlayTrack: document.getElementById("pfBtnPlayTrack"),
       pfBtnNextTrack: document.getElementById("pfBtnNextTrack"),
       pfBtnNextPhoto: document.getElementById("pfBtnNextPhoto"),
-      pfBtnKeepAwake: document.getElementById("pfBtnKeepAwake"),
-      pfKeepAwakeLabel: document.getElementById("pfKeepAwakeLabel"),
       pfBtnClose: document.getElementById("pfBtnClose")
     };
 
@@ -1565,11 +1508,7 @@
       cornerTimerId: null,
       cornerIdx: 0,
       controlsHideTimerId: null,
-      toastTimerId: null,
       wakeLock: null,
-      keepAwakeOn: false,
-      noSleep: null,
-      keepAwakeVideo: null,
       preloadImg: null,
       renderReqId: 0
     };
@@ -1590,12 +1529,6 @@
       els.statusBar.textContent = message;
       els.statusBar.className = `status-bar show ${type === "error" ? "error" : type === "loading" ? "loading" : ""}`.trim();
     }
-
-    window.addEventListener("error", (ev) => {
-      if (ev && ev.message) {
-        showStatus(`Lỗi trình duyệt: ${ev.message}`, "error");
-      }
-    });
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
@@ -1708,10 +1641,10 @@
       try { data = await res.json(); } catch (e) {}
 
       if (res.status === 401) {
-        throw new Error((data && data.error) || "Sai mã PIN gia đình.");
+        throw new Error(data?.error || "Sai mã PIN gia đình.");
       }
-      if (!res.ok || !data || !data.ok) {
-        throw new Error((data && data.error) || `Worker báo lỗi (HTTP ${res.status}).`);
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `Worker báo lỗi (HTTP ${res.status}).`);
       }
       return data;
     }
@@ -1777,7 +1710,7 @@
       try {
         const res = await fetch(`${getWorkerBase()}/playlists?pin=${encodeURIComponent(state.familyPin)}`);
         const data = await res.json();
-        if (res.ok && data && data.ok && Array.isArray(data.playlists)) {
+        if (res.ok && data?.ok && Array.isArray(data.playlists)) {
           state.playlists = data.playlists;
           savePlaylistsCache();
           if (typeof state.selectedFolderId === "string" && state.selectedFolderId.startsWith("__PL__:")) {
@@ -2102,17 +2035,17 @@
 
             if (res.status === 401) {
               clearPin();
-              openPinModal((data && data.error) || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
-              throw new Error((data && data.error) || "Sai mã PIN gia đình.");
+              openPinModal(data?.error || "Mã PIN không đúng hoặc đã thay đổi. Vui lòng nhập lại.");
+              throw new Error(data?.error || "Sai mã PIN gia đình.");
             }
 
             if (!res.ok) {
-              throw new Error((data && data.error) || `HTTP ${res.status}`);
+              throw new Error(data?.error || `HTTP ${res.status}`);
             }
 
             let addedInBatch = 0;
 
-            if (data && Array.isArray(data.files)) {
+            if (Array.isArray(data.files)) {
               for (const item of data.files) {
                 if (item.mimeType === "application/vnd.google-apps.folder") {
                   if (!visitedFolders.has(item.id)) {
@@ -2150,7 +2083,7 @@
               applyFilter();
             }
 
-            pageToken = (data && data.nextPageToken) || null;
+            pageToken = data.nextPageToken || null;
           } while (pageToken);
         }
 
@@ -2251,17 +2184,15 @@
 
     function updateMediaSession(track) {
       if (!("mediaSession" in navigator) || !track) return;
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.folderName || CONFIG.APP_TITLE,
-          album: CONFIG.APP_TITLE
-        });
-        navigator.mediaSession.setActionHandler("play", () => els.audio.play());
-        navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
-        navigator.mediaSession.setActionHandler("previoustrack", playPrev);
-        navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
-      } catch (e) {}
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.folderName || CONFIG.APP_TITLE,
+        album: CONFIG.APP_TITLE
+      });
+      navigator.mediaSession.setActionHandler("play", () => els.audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => els.audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+      navigator.mediaSession.setActionHandler("nexttrack", () => playNext(true));
     }
 
     function formatTrackMeta(track, extra = "") {
@@ -2456,7 +2387,7 @@
             { method: "DELETE" }
           );
           const data = await res.json();
-          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
           pl.fileIds = (pl.fileIds || []).filter((id) => id !== trackId);
         } else {
           const res = await fetch(
@@ -2468,7 +2399,7 @@
             }
           );
           const data = await res.json();
-          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+          if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
           if (!Array.isArray(pl.fileIds)) pl.fileIds = [];
           if (!pl.fileIds.includes(trackId)) pl.fileIds.push(trackId);
         }
@@ -2505,7 +2436,7 @@
     }
 
     // =========================================================================
-    // KHUNG ẢNH GIA ĐÌNH + CÁCH 1 GIỮ SÁNG TV (TẢI NGẦM CHỈ KHI BẤM NÚT)
+    // KHUNG ẢNH GIA ĐÌNH (BẬT/TẮT THỦ CÔNG, ĐỌC CÀI ĐẶT TỪ INDSTILLINGER)
     // =========================================================================
     function readCachedPfSettings() {
       try {
@@ -2539,147 +2470,6 @@
       } else {
         els.pfStatus.textContent = msg;
         els.pfStatus.classList.add("show");
-      }
-    }
-
-    function showPfToast(msg, durationMs = 3000) {
-      clearTimeout(pfState.toastTimerId);
-      if (!msg) {
-        els.pfToast.classList.remove("show");
-        return;
-      }
-      els.pfToast.textContent = msg;
-      els.pfToast.classList.add("show");
-      pfState.toastTimerId = setTimeout(() => {
-        els.pfToast.classList.remove("show");
-      }, durationMs);
-    }
-
-    function updateKeepAwakeUI() {
-      els.pfBtnKeepAwake.classList.toggle("active", pfState.keepAwakeOn);
-      els.pfKeepAwakeLabel.textContent = pfState.keepAwakeOn ? "Giữ sáng: BẬT" : "Giữ sáng";
-    }
-
-    function loadScriptWithTimeout(src, timeoutMs = 6000) {
-      return new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = true;
-        const timer = setTimeout(() => {
-          script.remove();
-          reject(new Error("Hết thời gian tải"));
-        }, timeoutMs);
-        script.onload = () => {
-          clearTimeout(timer);
-          if (typeof window.NoSleep === "function") resolve();
-          else reject(new Error("Không khởi tạo được thư viện"));
-        };
-        script.onerror = () => {
-          clearTimeout(timer);
-          script.remove();
-          reject(new Error("Lỗi tải từ CDN"));
-        };
-        document.head.appendChild(script);
-      });
-    }
-
-    async function ensureNoSleepLoaded() {
-      if (typeof window.NoSleep === "function") return;
-      const urls = [
-        "https://cdn.jsdelivr.net/npm/nosleep.js@0.9.0/dist/NoSleep.min.js",
-        "https://unpkg.com/nosleep.js@0.9.0/dist/NoSleep.min.js"
-      ];
-      let lastErr = null;
-      for (const u of urls) {
-        try {
-          await loadScriptWithTimeout(u, 6000);
-          return;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error("Không tải được thư viện giữ sáng.");
-    }
-
-    async function startKeepAwakeVideo() {
-      showPfToast("Đang bật chế độ giữ sáng TV...", 2500);
-      try {
-        await ensureNoSleepLoaded();
-      } catch (err) {
-        showPfToast(`Không bật được Giữ sáng TV: ${err.message}`, 4500);
-        return;
-      }
-
-      const wasAudioPlaying = !els.audio.paused;
-
-      if (!pfState.noSleep) {
-        pfState.noSleep = new window.NoSleep();
-      }
-
-      const video = pfState.noSleep.noSleepVideo;
-      if (!video) {
-        showPfToast("Trình duyệt không khởi tạo được thẻ video giữ sáng.", 4000);
-        return;
-      }
-
-      // Ưu tiên nguồn MP4 (H.264) để kích hoạt đúng bộ giải mã video phần cứng của LG webOS
-      const mp4Source = video.querySelector('source[type="video/mp4"]');
-      if (mp4Source && video.firstChild !== mp4Source) {
-        video.insertBefore(mp4Source, video.firstChild);
-      }
-
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.setAttribute("muted", "");
-      video.setAttribute("playsinline", "");
-      video.setAttribute("loop", "");
-      video.className = "pf-keepawake-video";
-
-      if (!video.parentElement) {
-        els.pfOverlay.appendChild(video);
-      }
-      pfState.keepAwakeVideo = video;
-
-      try {
-        await video.play();
-        pfState.keepAwakeOn = true;
-        updateKeepAwakeUI();
-        showPfToast("Đã bật Giữ sáng TV (video MP4 câm siêu nhẹ).", 3200);
-
-        if (wasAudioPlaying) {
-          setTimeout(() => {
-            if (pfState.keepAwakeOn && els.audio.paused) {
-              showPfToast("TV vừa tạm dừng nhạc khi chạy video giữ sáng. Thử bấm Phát lại để kiểm tra.", 5500);
-            }
-          }, 800);
-        }
-      } catch (err) {
-        pfState.keepAwakeOn = false;
-        updateKeepAwakeUI();
-        showPfToast(`Không bật được Giữ sáng TV: ${err.message}`, 4500);
-      }
-    }
-
-    function stopKeepAwakeVideo(silent = false) {
-      pfState.keepAwakeOn = false;
-      if (pfState.keepAwakeVideo) {
-        try { pfState.keepAwakeVideo.pause(); } catch (e) {}
-      }
-      if (pfState.noSleep && typeof pfState.noSleep.disable === "function") {
-        try { pfState.noSleep.disable(); } catch (e) {}
-      }
-      updateKeepAwakeUI();
-      if (!silent) {
-        showPfToast("Đã tắt Giữ sáng TV.", 2200);
-      }
-    }
-
-    function toggleKeepAwakeVideo() {
-      if (pfState.keepAwakeOn) {
-        stopKeepAwakeVideo(false);
-      } else {
-        startKeepAwakeVideo();
       }
     }
 
@@ -2838,7 +2628,6 @@
       readCachedPfSettings();
       applyPfSettingsToUI();
       updatePfClockAndTrack();
-      updateKeepAwakeUI();
 
       els.pfOverlay.classList.add("show");
       els.pfOverlay.setAttribute("aria-hidden", "false");
@@ -2863,7 +2652,7 @@
 
         if (setRes && setRes.ok) {
           const setData = await setRes.json().catch(() => null);
-          if (setData && setData.ok && setData.settings) {
+          if (setData?.ok && setData.settings) {
             pfState.settings = { ...DEFAULT_PF_SETTINGS, ...setData.settings };
             try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(pfState.settings)); } catch (e) {}
             applyPfSettingsToUI();
@@ -2872,8 +2661,8 @@
 
         if (photoRes) {
           const photoData = await photoRes.json().catch(() => null);
-          if (!photoRes.ok || !photoData || !photoData.ok) {
-            throw new Error((photoData && photoData.error) || `HTTP ${photoRes.status}`);
+          if (!photoRes.ok || !photoData?.ok) {
+            throw new Error(photoData?.error || `HTTP ${photoRes.status}`);
           }
           pfState.photos = Array.isArray(photoData.photos) ? photoData.photos : [];
           shufflePhotoDeck();
@@ -2898,14 +2687,11 @@
       pfState.renderReqId += 1;
       clearTimeout(pfState.timerId);
       clearTimeout(pfState.controlsHideTimerId);
-      clearTimeout(pfState.toastTimerId);
       clearInterval(pfState.clockTimerId);
       clearInterval(pfState.cornerTimerId);
       pfState.preloadImg = null;
-      stopKeepAwakeVideo(true);
       releasePfWakeLock();
 
-      els.pfToast.classList.remove("show");
       els.pfOverlay.classList.remove("show", "controls-visible");
       els.pfOverlay.setAttribute("aria-hidden", "true");
       [els.pfLayerA, els.pfLayerB].forEach((layer) => {
@@ -3128,12 +2914,11 @@
         return;
       }
 
-      const code = mediaErr ? mediaErr.code : 0;
-      const reason = code === 4
+      const reason = mediaErr?.code === 4
         ? `Thiết bị không hỗ trợ định dạng ${track.ext} hoặc lỗi luồng phát.`
-        : code === 2
+        : mediaErr?.code === 2
           ? "Mạng bị gián đoạn khi tải bài hát."
-          : code === 3
+          : mediaErr?.code === 3
             ? "Lỗi giải mã dữ liệu âm thanh."
             : "Không phát được bài hát.";
 
@@ -3174,8 +2959,8 @@
           body: JSON.stringify({ name })
         });
         const data = await res.json();
-        if (!res.ok || !data || !data.ok || !data.playlist) {
-          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        if (!res.ok || !data?.ok || !data.playlist) {
+          throw new Error(data?.error || `HTTP ${res.status}`);
         }
 
         state.playlists.push(data.playlist);
@@ -3235,10 +3020,10 @@
         );
         const data = await res.json().catch(() => null);
         if (res.status === 403) {
-          throw new Error((data && data.error) || "Sai mã PIN xác nhận. Không thể xóa playlist.");
+          throw new Error(data?.error || "Sai mã PIN xác nhận. Không thể xóa playlist.");
         }
-        if (!res.ok || !data || !data.ok) {
-          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || `HTTP ${res.status}`);
         }
 
         state.playlists = state.playlists.filter((p) => p.id !== plId);
@@ -3281,11 +3066,6 @@
       e.stopPropagation();
       clearTimeout(pfState.timerId);
       showNextPhoto(0);
-      revealPfControls();
-    });
-    els.pfBtnKeepAwake.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleKeepAwakeVideo();
       revealPfControls();
     });
     els.pfOverlay.addEventListener("pointermove", revealPfControls);
